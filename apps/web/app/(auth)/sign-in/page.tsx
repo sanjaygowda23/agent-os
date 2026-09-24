@@ -28,7 +28,7 @@ export default function SignInPage() {
       setError(signInError.message ?? 'Could not sign in.');
       return;
     }
-    router.replace('/workspaces');
+    router.replace('/overview');
   };
 
   return (

@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ListSkeleton } from '@/components/ui/states';
 import { useAgents, useCreateAgent, useModels } from '@/lib/agents';
 import { cn } from '@/lib/utils';
+import { toast } from '@/stores/toast-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 /** Section 3 Phase 6 names researcher, coder, analyst and reviewer. */
@@ -68,10 +69,11 @@ export default function AgentsPage() {
         maxDelegationDepth: 2,
       },
       {
-        onSuccess: () => {
+        onSuccess: ({ agent }) => {
           setName('');
           setSystemPrompt('');
           setComposing(false);
+          toast.success(`${agent.name} created`, 'Assign it tools from its Tools tab.');
         },
       },
     );

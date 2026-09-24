@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useDecideApproval, usePendingApprovals } from '@/lib/operations';
+import { toast } from '@/stores/toast-store';
 
 export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
   const { data: approvals, isLoading } = usePendingApprovals();
@@ -75,11 +76,20 @@ export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
               size="sm"
               loading={decide.isPending}
               onClick={() =>
-                decide.mutate({
-                  id: approval.id,
-                  approved: true,
-                  reason: reasons[approval.id] || undefined,
-                })
+                decide.mutate(
+                  {
+                    id: approval.id,
+                    approved: true,
+                    reason: reasons[approval.id] || undefined,
+                  },
+                  {
+                    onSuccess: () =>
+                      toast.success(
+                        'Approved',
+                        `${approval.toolName} is running. The run resumes.`,
+                      ),
+                  },
+                )
               }
             >
               <Check />
@@ -91,11 +101,20 @@ export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
               disabled={decide.isPending}
               className="text-destructive hover:border-destructive/40 hover:bg-destructive-subtle"
               onClick={() =>
-                decide.mutate({
-                  id: approval.id,
-                  approved: false,
-                  reason: reasons[approval.id] || undefined,
-                })
+                decide.mutate(
+                  {
+                    id: approval.id,
+                    approved: false,
+                    reason: reasons[approval.id] || undefined,
+                  },
+                  {
+                    onSuccess: () =>
+                      toast.info(
+                        'Denied',
+                        `${approval.toolName} was refused. The agent is told and carries on.`,
+                      ),
+                  },
+                )
               }
             >
               <X />

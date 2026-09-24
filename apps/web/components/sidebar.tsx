@@ -15,6 +15,7 @@
  * once and then navigate from muscle memory.
  */
 import {
+  Activity,
   Bot,
   CalendarClock,
   Database,
@@ -44,6 +45,14 @@ interface NavGroup {
   label: string;
   items: NavItem[];
 }
+
+/**
+ * Section 12 fixes the ten destinations below. Overview is an eleventh, kept
+ * outside the groups: it is a landing page rather than a section, and sign-in
+ * used to drop people on /workspaces, which answers "which tenant am I in"
+ * instead of "what is happening".
+ */
+const OVERVIEW: NavItem = { label: 'Overview', href: '/overview', icon: Activity };
 
 const NAV_GROUPS: NavGroup[] = [
   {
@@ -80,7 +89,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="glass flex h-full w-[248px] shrink-0 flex-col border-r border-border">
       <div className="flex h-16 shrink-0 items-center px-5">
         <Link
-          href="/workspaces"
+          href="/overview"
           onClick={onNavigate}
           className="group flex items-center gap-2.5 rounded-lg"
         >
@@ -111,6 +120,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
+        <ul>
+          <li>
+            <NavLink item={OVERVIEW} pathname={pathname} onNavigate={onNavigate} />
+          </li>
+        </ul>
+
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
             <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-muted-foreground/70">

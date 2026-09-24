@@ -29,7 +29,7 @@ export default function SignUpPage() {
       setError(signUpError.message ?? 'Could not create the account.');
       return;
     }
-    router.replace('/workspaces');
+    router.replace('/overview');
   };
 
   const tooShort = password.length > 0 && password.length < 8;

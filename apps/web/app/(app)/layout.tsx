@@ -4,7 +4,9 @@ import { LogOut, Menu, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { CommandPalette } from '@/components/command-palette';
 import { Sidebar } from '@/components/sidebar';
+import { Toaster } from '@/components/toaster';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSwitcher } from '@/components/workspace-switcher';
@@ -61,6 +63,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-screen overflow-hidden bg-surface">
+      <CommandPalette />
+      <Toaster />
       {/* Desktop rail. Below lg it becomes the drawer below. */}
       <div className="hidden lg:flex">
         <Sidebar />

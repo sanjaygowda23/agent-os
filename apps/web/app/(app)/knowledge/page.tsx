@@ -21,6 +21,7 @@ import {
   useUploadDocument,
 } from '@/lib/knowledge';
 import { cn } from '@/lib/utils';
+import { toast } from '@/stores/toast-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 const ACCEPTED = '.pdf,.docx,.txt,.md,.markdown,.csv';
@@ -42,8 +43,26 @@ export default function KnowledgePage() {
   const [dragging, setDragging] = useState(false);
 
   const send = (file: File | undefined) => {
-    if (file) upload.mutate(file);
+    if (!file) return;
+    upload.mutate(file, {
+      onSuccess: ({ document }) =>
+        toast.success('Uploaded', `${document.title} is being extracted and embedded.`),
+      onError: (error) => toast.error('Upload failed', (error as Error).message),
+    });
   };
+
+  /**
+   * Deleting a document loses its chunks and embeddings, and there is no
+   * confirm dialog. The delete is therefore deferred behind an undo window
+   * rather than fired immediately — cheaper for the user than a modal they
+   * would click through anyway, and it needs no soft-delete column.
+   */
+  const remove_ = (id: string, title: string) =>
+    toast.undoable(`Deleted ${title}`, () =>
+      remove.mutate(id, {
+        onError: (error) => toast.error('Could not delete', (error as Error).message),
+      }),
+    );
 
   if (!workspaceId) {
     return (
@@ -200,7 +219,7 @@ export default function KnowledgePage() {
                 size="icon-sm"
                 aria-label={`Delete ${document.title}`}
                 className="shrink-0 hover:bg-destructive-subtle hover:text-destructive"
-                onClick={() => remove.mutate(document.id)}
+                onClick={() => remove_(document.id, document.title)}
               >
                 <Trash2 />
               </Button>
