@@ -47,12 +47,23 @@ export default function AppLayout({ children }: { children: ReactNode }) {
    * with no way to recover. It belongs here, in the layout that wraps every
    * page, rather than on the one page a user might never visit.
    *
-   * A stored id that is no longer in the list is also replaced: a workspace
-   * can be deleted, or access to it removed, and a stale id makes every
-   * request 404.
+   * A stored id that is no longer in the list is also cleared or replaced: a
+   * workspace can be deleted, access to it removed, or — the case that bit —
+   * a different account can sign in on the same browser. localStorage
+   * survives sign-out, so a new user with no workspaces of their own would
+   * keep sending the previous account's id and get "Workspace not found" from
+   * every request, while the UI looked perfectly normal because an id *was*
+   * set.
    */
   useEffect(() => {
-    if (!workspaces || workspaces.length === 0) return;
+    if (!workspaces) return;
+
+    // Loaded, and this account genuinely has none: drop whatever is stored
+    // rather than leaving someone else's id in place.
+    if (workspaces.length === 0) {
+      if (activeWorkspaceId !== null) setActiveWorkspace(null);
+      return;
+    }
 
     const stillValid = workspaces.some((workspace) => workspace.id === activeWorkspaceId);
     if (stillValid) return;
@@ -126,6 +137,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               title="Sign out"
               onClick={() => {
                 signingOut.current = true;
+                setActiveWorkspace(null);
                 void signOut().then(() => router.replace('/'));
               }}
             >
