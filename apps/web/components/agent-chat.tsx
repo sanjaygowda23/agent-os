@@ -11,13 +11,15 @@
  */
 import type { Agent, RunEventData, RuntimeStreamEvent } from '@agent-os/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { ArrowUp, Bot, Sparkles, Square, User } from 'lucide-react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 
 import { ApprovalQueue } from '@/components/approval-queue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { agentKeys, useCancelRun, useConversation } from '@/lib/agents';
 import { startRunStream } from '@/lib/run-stream';
+import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 interface ActivityLine {
@@ -196,83 +198,153 @@ export function AgentChat({ agent }: { agent: Agent }) {
   };
 
   const stored = conversation?.messages ?? [];
+  const visible = stored.filter(
+    (message) => message.role === 'user' || message.role === 'assistant',
+  );
+  const empty = visible.length === 0 && !streamed && !running;
 
   return (
-    <div className="flex h-[calc(100vh-14rem)] flex-col gap-4">
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto rounded-lg border p-4">
-        {stored.length === 0 && !streamed && !running ? (
-          <p className="text-sm text-muted-foreground">
-            Send a message to start a run. Each run is recorded on the Runs tab.
-          </p>
+    <div className="flex h-[calc(100vh-17rem)] min-h-[26rem] flex-col gap-3">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-subtle">
+        {empty ? (
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <span className="grid size-11 place-items-center rounded-xl border border-border bg-surface text-muted-foreground shadow-subtle">
+              <Sparkles className="size-5" aria-hidden />
+            </span>
+            <p className="mt-4 text-sm font-medium">Start a run</p>
+            <p className="mt-1 max-w-xs text-sm leading-relaxed text-muted-foreground">
+              Send a message and watch the agent plan, call its tools and answer. Every run is
+              recorded on the Runs tab.
+            </p>
+          </div>
         ) : null}
 
-        {stored
-          .filter((message) => message.role === 'user' || message.role === 'assistant')
-          .map((message) => (
-            <div key={message.id} className="space-y-1">
-              <p className="text-xs font-medium uppercase text-muted-foreground">
-                {message.role}
-              </p>
-              <p className="whitespace-pre-wrap text-sm">{message.content}</p>
-            </div>
-          ))}
+        {visible.map((message) => (
+          <Bubble key={message.id} role={message.role}>
+            {message.content}
+          </Bubble>
+        ))}
 
+        {/* What the agent is doing right now, between the question and the
+            answer. Indented under the reply it belongs to, so the transcript
+            still reads as a conversation. */}
         {activity.length > 0 ? (
-          <div className="space-y-1 rounded-md bg-muted/50 p-3">
+          <div className="ml-11 space-y-1.5 rounded-lg border border-border bg-surface px-3.5 py-3">
             {activity.map((line, index) => (
               <p
                 key={index}
-                className={
+                className={cn(
+                  'flex items-start gap-2 text-xs leading-relaxed',
                   line.ok === false
-                    ? 'text-xs text-destructive'
+                    ? 'text-destructive'
                     : line.kind === 'delegation'
-                      ? 'text-xs font-medium text-blue-700 dark:text-blue-300'
-                      : 'text-xs text-muted-foreground'
-                }
+                      ? 'font-medium text-info'
+                      : 'text-muted-foreground',
+                )}
               >
+                <span
+                  className={cn(
+                    'mt-1.5 size-1 shrink-0 rounded-full',
+                    line.ok === false
+                      ? 'bg-destructive'
+                      : line.kind === 'delegation'
+                        ? 'bg-info'
+                        : 'bg-muted-foreground/50',
+                  )}
+                  aria-hidden
+                />
                 {line.text}
               </p>
             ))}
+            {running ? (
+              <p className="flex items-center gap-2 pt-0.5 text-xs font-medium text-primary">
+                <span className="pulse-dot size-1 shrink-0 rounded-full bg-current" aria-hidden />
+                Working…
+              </p>
+            ) : null}
           </div>
         ) : null}
 
-        {streamed ? (
-          <div className="space-y-1">
-            <p className="text-xs font-medium uppercase text-muted-foreground">assistant</p>
-            <p className="whitespace-pre-wrap text-sm">{streamed}</p>
-          </div>
-        ) : null}
+        {streamed ? <Bubble role="assistant">{streamed}</Bubble> : null}
 
         {/* A paused run is decided here, without leaving the conversation. */}
         <ApprovalQueue compact />
 
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-lg bg-destructive-subtle px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        ) : null}
       </div>
 
-      {usage ? (
-        <p className="text-xs text-muted-foreground">
-          {usage.totalTokens.toLocaleString()} tokens · est. $
-          {usage.estimatedCostUsd.toFixed(6)}
-        </p>
-      ) : null}
+      <form onSubmit={send} className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Input
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder={running ? 'Running…' : 'Send a message'}
+            disabled={running}
+            className="h-11 pr-28"
+            aria-label="Message"
+          />
+          {usage ? (
+            <span className="tabular pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
+              {usage.totalTokens.toLocaleString()} tok · ${usage.estimatedCostUsd.toFixed(5)}
+            </span>
+          ) : null}
+        </div>
 
-      <form onSubmit={send} className="flex gap-2">
-        <Input
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          placeholder={running ? 'Running…' : 'Send a message'}
-          disabled={running}
-        />
         {running ? (
-          <Button type="button" variant="destructive" onClick={stop}>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={stop}
+            className="text-destructive hover:border-destructive/40 hover:bg-destructive-subtle"
+          >
+            <Square className="fill-current" />
             Stop
           </Button>
         ) : (
-          <Button type="submit" disabled={!input.trim()}>
+          <Button type="submit" size="lg" disabled={!input.trim()}>
+            <ArrowUp />
             Send
           </Button>
         )}
       </form>
+    </div>
+  );
+}
+
+/**
+ * One turn. The avatar column is what makes a long transcript scannable — you
+ * find your own question by looking down the left edge, not by reading.
+ */
+function Bubble({ role, children }: { role: string; children: ReactNode }) {
+  const isUser = role === 'user';
+
+  return (
+    <div className="flex gap-3">
+      <span
+        className={cn(
+          'mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border text-[11px] font-semibold',
+          isUser
+            ? 'border-border bg-muted text-muted-foreground'
+            : 'border-primary/20 bg-primary-subtle text-primary',
+        )}
+        aria-hidden
+      >
+        {isUser ? <User className="size-4" /> : <Bot className="size-4" />}
+      </span>
+      <div className="min-w-0 flex-1 pt-1">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+          {isUser ? 'You' : 'Assistant'}
+        </p>
+        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{children}</p>
+      </div>
     </div>
   );
 }

@@ -6,19 +6,20 @@
 
 | File | Exports | Notes |
 |---|---|---|
-| `button.tsx` | `Button`, `buttonVariants` | `cva`; variants `default`, `destructive`, `outline`, `secondary`, `ghost`, `link`; sizes `default`, `sm`, `lg`, `icon`. `asChild` renders through a Radix `Slot`, which is how you get a link that looks like a button. |
-| `card.tsx` | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | `CardTitle` is an `h3`. Padding is `p-6` on header and content; dense cards override with `className="pb-3"`. |
-| `input.tsx` | `Input` | `h-9`, bordered, `focus-visible:ring-ring`. |
-| `label.tsx` | `Label` | Radix label. Always pair `htmlFor` with the control's `id` — the Playwright drivers and screen readers both depend on it. |
-
-That is the whole library. Four files.
+| `button.tsx` | `Button`, `buttonVariants` | `cva`; variants `default`, `destructive`, `outline`, `secondary`, `ghost`, `subtle`, `link`; sizes `default`, `sm`, `lg`, `icon`, `icon-sm`. `loading` swaps the leading icon for a spinner and sets `aria-busy` — preferred over changing the label, which resizes the button mid-click. `asChild` renders through a Radix `Slot` (and skips the spinner, since Slot takes exactly one child). |
+| `card.tsx` | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`, `cardVariants` | Variants: `default` (outlined, barely lifted), `raised` (floating), `interactive` (flat until hovered — a list of twenty should not look like twenty floating objects), `accent` (needs attention without shouting). Padding is `p-5`. |
+| `input.tsx` | `Input`, `Textarea`, `Select`, `fieldClasses` | One shared field style. `Select` draws its chevron through `style`, not a class — see the comment in the file for why. |
+| `label.tsx` | `Label`, `FieldHint`, `FieldError` | `FieldError` carries `role="alert"`. Always pair `htmlFor` with the control's `id`; the Playwright drivers and screen readers both depend on it. |
+| `badge.tsx` | `Badge`, `StatusBadge`, `statusTone`, `statusLabel`, `badgeVariants` | Tones `neutral`, `success`, `warning`, `danger`, `info`, `brand`, `outline`. `StatusBadge` maps a raw status string to a tone and pulses for states in motion. |
+| `page-header.tsx` | `PageHeader`, `Stat` | Eyebrow, title, description, actions. `Stat` is the labelled number in the metric strips. |
+| `states.tsx` | `Skeleton`, `ListSkeleton`, `EmptyState`, `ErrorState` | The four request outcomes. |
 
 ### Composed components — `components/`
 
 | File | What it is |
 |---|---|
-| `sidebar.tsx` | The fixed ten-entry nav from roadmap Section 12. Entries are a `NavItem[]` constant; an unbuilt entry renders disabled with its build step, so the shell stays honest instead of offering dead links. |
-| `workspace-switcher.tsx` | The `<select>` in the header, bound to the Zustand store. |
+| `sidebar.tsx` | The fixed ten-entry nav from roadmap Section 12, grouped Build / Operate / Workspace. Ten flat items is a list you re-scan every time; three groups is a shape you learn once. An unbuilt entry renders disabled with its build step, so the shell stays honest instead of offering dead links. |
+| `workspace-switcher.tsx` | A hand-rolled popover in the header, bound to the Zustand store. The workspace is the tenant boundary, so it gets a real control rather than a form field; keyboard and outside-click handling are explicit. |
 | `run-timeline.tsx` | The execution timeline and tool inspector. Folds raw `run_events` into `TimelineEntry` rows, pairing each `tool_call` with its `tool_result` so the inspector can show input and output together. Icons are chosen by `kind`. |
 | `agent-chat.tsx` | The chat composer plus live run streaming. |
 | `agent-tools-tab.tsx` | Assign a tool to an agent, with timeout, attempts and the approval toggle. |
@@ -26,6 +27,7 @@ That is the whole library. Four files.
 | `approval-queue.tsx` | Human-in-the-loop approvals. |
 | `workflow-builder.tsx` | React Flow canvas. The one full-bleed surface in the app. |
 | `providers.tsx` | React Query client provider. |
+| `theme-toggle.tsx` | Light/dark. Reads the class the inline script in `app/layout.tsx` already applied; it never decides the theme on mount, which is what causes a flash. |
 
 ## Adding a component
 
@@ -77,15 +79,8 @@ one can be pulled in the same way.
 
 ### Inline badge
 
-```tsx
-<span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-  assigned
-</span>
-```
-
-`text-[10px]` for a tag inside a dense row, `text-xs` with `px-2 py-1` for a
-status pill that sits next to a heading. Both are in use; pick by density, not
-by preference.
+Use `Badge` (or `StatusBadge` for anything that is a status). Do not hand-roll
+a `<span>` with colour classes — that is exactly the drift these replaced.
 
 ### Row that links somewhere
 

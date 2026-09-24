@@ -12,9 +12,12 @@
 import type { McpTransport } from '@agent-os/types';
 import { useState } from 'react';
 
+import { statusTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
+import { ListSkeleton } from '@/components/ui/states';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   useCreateIntegration,
@@ -62,12 +65,6 @@ const EXAMPLES: {
     },
   },
 ];
-
-const STATUS_STYLES: Record<string, string> = {
-  connected: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-  failed: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
-  unknown: 'bg-muted text-muted-foreground',
-};
 
 export default function IntegrationsPage() {
   const { data: integrations, isLoading } = useIntegrations();
@@ -117,13 +114,11 @@ export default function IntegrationsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Integrations</h1>
-        <p className="text-sm text-muted-foreground">
-          MCP servers. Their tools are discovered when an agent runs, so a server that changes
-          what it offers is picked up automatically.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Build"
+        title="Integrations"
+        description="MCP servers. Their tools are discovered when an agent runs, so a server that changes what it offers is picked up automatically."
+      />
 
       <Card>
         <CardHeader>
@@ -169,22 +164,21 @@ export default function IntegrationsPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="integration-transport">Transport</Label>
-                <select
+                <Select
                   id="integration-transport"
                   value={transport}
                   onChange={(event) => setTransport(event.target.value as McpTransport)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
                   <option value="stdio">stdio</option>
                   <option value="sse">sse</option>
                   <option value="http">http</option>
-                </select>
+                </Select>
               </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="integration-config">Config (JSON)</Label>
-              <textarea
+              <Textarea
                 id="integration-config"
                 rows={8}
                 value={config}
@@ -218,12 +212,15 @@ export default function IntegrationsPage() {
         </CardHeader>
         <CardContent className="space-y-2">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <ListSkeleton rows={2} />
           ) : !integrations || integrations.length === 0 ? (
             <p className="text-sm text-muted-foreground">No MCP servers configured.</p>
           ) : (
             integrations.map((integration) => (
-              <div key={integration.id} className="rounded-md border px-4 py-3">
+              <div
+                key={integration.id}
+                className="rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:border-border-strong hover:shadow-elevated"
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -233,7 +230,11 @@ export default function IntegrationsPage() {
                       </span>
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] ${
-                          STATUS_STYLES[integration.status] ?? 'bg-muted'
+                          statusTone(integration.status) === 'success'
+                            ? 'border border-success/20 bg-success-subtle text-success'
+                            : statusTone(integration.status) === 'danger'
+                              ? 'border border-destructive/20 bg-destructive-subtle text-destructive'
+                              : 'bg-muted text-muted-foreground'
                         }`}
                       >
                         {integration.status}

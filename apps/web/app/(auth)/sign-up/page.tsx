@@ -5,9 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { FieldError, FieldHint, Label } from '@/components/ui/label';
 import { signUp } from '@/lib/auth-client';
 
 export default function SignUpPage() {
@@ -33,65 +32,92 @@ export default function SignUpPage() {
     router.replace('/workspaces');
   };
 
+  const tooShort = password.length > 0 && password.length < 8;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create an account</CardTitle>
-        <CardDescription>Then create your first workspace.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="name">Name</Label>
-            <Input
-              id="name"
-              autoComplete="name"
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
+    <div>
+      <div className="lg:hidden">
+        <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground shadow-glow">
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden>
+            <path d="M12 3 4 7.5l8 4.5 8-4.5L12 3Z" fill="currentColor" fillOpacity="0.95" />
+            <path
+              d="m4 12 8 4.5 8-4.5"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeOpacity="0.6"
             />
-          </div>
+          </svg>
+        </span>
+      </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
+      <h1 className="mt-6 text-[28px] font-semibold tracking-[-0.026em] lg:mt-0">
+        Create an account
+      </h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        Then create your first workspace. It takes about a minute.
+      </p>
 
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">At least 8 characters.</p>
-          </div>
+      <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
+        <div className="space-y-2">
+          <Label htmlFor="name">Name</Label>
+          <Input
+            id="name"
+            autoComplete="name"
+            placeholder="Ada Lovelace"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
 
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@company.com"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
 
-          <Button type="submit" className="w-full" disabled={pending}>
-            {pending ? 'Creating…' : 'Create account'}
-          </Button>
+        <div className="space-y-2">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="••••••••"
+            required
+            minLength={8}
+            aria-invalid={tooShort || undefined}
+            aria-describedby="password-hint"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <FieldHint id="password-hint">At least 8 characters.</FieldHint>
+        </div>
 
-          <p className="text-center text-sm text-muted-foreground">
-            Already have an account?{' '}
-            <Link href="/sign-in" className="underline underline-offset-4">
-              Sign in
-            </Link>
-          </p>
-        </form>
-      </CardContent>
-    </Card>
+        {error ? <FieldError>{error}</FieldError> : null}
+
+        <Button type="submit" size="lg" className="w-full" loading={pending}>
+          {pending ? 'Creating account' : 'Create account'}
+        </Button>
+
+        <p className="text-center text-sm text-muted-foreground">
+          Already have an account?{' '}
+          <Link
+            href="/sign-in"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Sign in
+          </Link>
+        </p>
+      </form>
+    </div>
   );
 }

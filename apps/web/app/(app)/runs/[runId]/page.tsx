@@ -7,22 +7,18 @@
  * runtime's execution events. This page is the clearest expression of that:
  * it renders `run_events` and nothing else.
  */
+import { ArrowLeft, Ban, FileText } from 'lucide-react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
 import { RunTimeline } from '@/components/run-timeline';
+import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Stat } from '@/components/ui/page-header';
+import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { useCancelRun } from '@/lib/agents';
 import { useRun, useRunEventsLive } from '@/lib/runs';
-
-const STATUS_STYLES: Record<string, string> = {
-  completed: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-  failed: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
-  cancelled: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
-  running: 'bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200',
-  awaiting_approval: 'bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200',
-  queued: 'bg-muted text-muted-foreground',
-};
 
 export default function RunDetailPage() {
   const params = useParams<{ runId: string }>();
@@ -35,53 +31,95 @@ export default function RunDetailPage() {
   const active = run ? !['completed', 'failed', 'cancelled'].includes(run.status) : false;
   const { data: events } = useRunEventsLive(runId, active);
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  if (!run) return <p className="text-sm text-muted-foreground">Run not found.</p>;
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6">
+        <Skeleton className="h-8 w-2/3" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={index} className="h-[74px] rounded-xl" />
+          ))}
+        </div>
+        <Skeleton className="h-64 rounded-xl" />
+      </div>
+    );
+  }
+
+  if (!run) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <EmptyState
+          icon={FileText}
+          title="Run not found"
+          description="It may belong to another workspace, or have been deleted."
+          action={
+            <Button variant="outline" asChild>
+              <Link href="/runs">
+                <ArrowLeft />
+                Back to runs
+              </Link>
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="truncate text-2xl font-semibold tracking-tight">
-            {run.input || 'Run'}
-          </h1>
-          <div className="mt-1 flex items-center gap-2">
-            <span
-              className={`rounded px-2 py-0.5 text-xs ${
-                STATUS_STYLES[run.status] ?? 'bg-muted'
-              }`}
-            >
-              {run.status.replace('_', ' ')}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {run.model} · {run.iterations} step{run.iterations === 1 ? '' : 's'} ·{' '}
-              {run.totalTokens.toLocaleString()} tokens · est. $
-              {Number(run.estimatedCostUsd).toFixed(6)}
-            </span>
-          </div>
-        </div>
+      <div>
+        <Link
+          href="/runs"
+          className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden />
+          Runs
+        </Link>
 
-        {active ? (
-          <Button
-            variant="destructive"
-            size="sm"
-            disabled={cancel.isPending}
-            onClick={() => cancel.mutate(run.id)}
-          >
-            Cancel
-          </Button>
-        ) : null}
+        <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[22px] font-semibold leading-snug tracking-[-0.02em]">
+              {run.input || 'Run'}
+            </h1>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <StatusBadge status={run.status} />
+              <span className="font-mono text-xs text-muted-foreground">{run.model}</span>
+            </div>
+          </div>
+
+          {active ? (
+            <Button
+              variant="outline"
+              size="sm"
+              loading={cancel.isPending}
+              onClick={() => cancel.mutate(run.id)}
+              className="text-destructive hover:border-destructive/40 hover:bg-destructive-subtle"
+            >
+              <Ban />
+              Cancel run
+            </Button>
+          ) : null}
+        </div>
       </div>
 
-      {run.error ? (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3">
-          <p className="text-sm text-destructive">{run.error}</p>
-        </div>
-      ) : null}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Steps" value={run.iterations} />
+        <Stat label="Tokens" value={run.totalTokens.toLocaleString()} />
+        <Stat label="Cost" value={`$${Number(run.estimatedCostUsd).toFixed(6)}`} hint="estimated" />
+        <Stat label="Events" value={(events ?? []).length} />
+      </div>
+
+      {run.error ? <ErrorState error={new Error(run.error)} /> : null}
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle>Timeline</CardTitle>
+          {active ? (
+            <span className="flex items-center gap-1.5 text-xs font-medium text-info">
+              <span className="pulse-dot size-1.5 rounded-full bg-current" aria-hidden />
+              Live
+            </span>
+          ) : null}
         </CardHeader>
         <CardContent>
           <RunTimeline events={events ?? []} live={active} />
@@ -89,12 +127,12 @@ export default function RunDetailPage() {
       </Card>
 
       {run.output ? (
-        <Card>
+        <Card variant="raised">
           <CardHeader>
             <CardTitle>Result</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="whitespace-pre-wrap text-sm">{run.output}</p>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed">{run.output}</p>
           </CardContent>
         </Card>
       ) : null}

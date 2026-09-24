@@ -1,15 +1,19 @@
 'use client';
 
+import type { AgentRole } from '@agent-os/types';
+import { Bot, ChevronRight, Plus, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import type { AgentRole } from '@agent-os/types';
-
+import { FieldError, FieldHint, Label } from '@/components/ui/label';
+import { Input, Select, Textarea } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { EmptyState, ListSkeleton } from '@/components/ui/states';
 import { useAgents, useCreateAgent, useModels } from '@/lib/agents';
+import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 /** Section 3 Phase 6 names researcher, coder, analyst and reviewer. */
@@ -32,6 +36,12 @@ export default function AgentsPage() {
   const { data: catalog } = useModels();
   const createAgent = useCreateAgent();
 
+  /**
+   * The form is collapsed by default. It used to sit permanently above the
+   * list, which pushed the thing people came for below the fold on every
+   * visit — you create an agent once and then open it a hundred times.
+   */
+  const [composing, setComposing] = useState(false);
   const [name, setName] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
   const [model, setModel] = useState('');
@@ -61,139 +71,206 @@ export default function AgentsPage() {
         onSuccess: () => {
           setName('');
           setSystemPrompt('');
+          setComposing(false);
         },
       },
     );
   };
 
   if (!workspaceId) {
-    return <p className="text-sm text-muted-foreground">Select a workspace first.</p>;
+    return (
+      <div className="mx-auto max-w-4xl">
+        <EmptyState
+          icon={Bot}
+          title="Select a workspace first"
+          description="Agents belong to a workspace. Pick one from the switcher above."
+        />
+      </div>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Agents</h1>
-        <p className="text-sm text-muted-foreground">
-          An agent is a system prompt, a model, and the tools it is allowed to use.
-        </p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader
+        eyebrow="Build"
+        title="Agents"
+        description="An agent is a system prompt, a model, and the tools it is allowed to use."
+        actions={
+          <Button
+            onClick={() => setComposing((value) => !value)}
+            variant={composing ? 'outline' : 'default'}
+          >
+            {composing ? <X /> : <Plus />}
+            {composing ? 'Cancel' : 'New agent'}
+          </Button>
+        }
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>New agent</CardTitle>
-          <CardDescription>You can refine the prompt and tools afterwards.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="agent-name">Name</Label>
-              <Input
-                id="agent-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Researcher"
-                maxLength={120}
-              />
-            </div>
+      {composing ? (
+        <Card variant="raised" className="animate-slide-up">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="size-4 text-primary" aria-hidden />
+              New agent
+            </CardTitle>
+            <CardDescription>You can refine the prompt and tools afterwards.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreate} className="space-y-5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="agent-name">Name</Label>
+                  <Input
+                    id="agent-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Researcher"
+                    maxLength={120}
+                    autoFocus
+                  />
+                </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="agent-role">Role</Label>
-              <select
-                id="agent-role"
-                value={role}
-                onChange={(event) => setRole(event.target.value as AgentRole)}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-              >
-                {ROLES.map((entry) => (
-                  <option key={entry.value} value={entry.value}>
-                    {entry.label}
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-muted-foreground">
-                {ROLES.find((entry) => entry.value === role)?.hint}
-              </p>
-            </div>
+                <div className="space-y-2">
+                  <Label htmlFor="agent-model">Model</Label>
+                  <Select
+                    id="agent-model"
+                    value={selectedModel}
+                    onChange={(event) => setModel(event.target.value)}
+                  >
+                    {catalog?.models.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.label}
+                        {entry.supportsTools ? '' : ' — no tool calling'}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="agent-model">Model</Label>
-              <select
-                id="agent-model"
-                value={selectedModel}
-                onChange={(event) => setModel(event.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-              >
-                {catalog?.models.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.label}
-                    {entry.supportsTools ? '' : ' — no tool calling'}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <div className="space-y-2">
+                <Label htmlFor="agent-role">Role</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {ROLES.map((entry) => (
+                    <button
+                      key={entry.value}
+                      type="button"
+                      onClick={() => setRole(entry.value)}
+                      aria-pressed={role === entry.value}
+                      className={cn(
+                        'rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-all duration-150 ease-out',
+                        role === entry.value
+                          ? 'border-primary bg-primary-subtle text-primary shadow-subtle'
+                          : 'border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground',
+                      )}
+                    >
+                      {entry.label}
+                    </button>
+                  ))}
+                </div>
+                {/* The real select stays for keyboard and form semantics. */}
+                <Select
+                  id="agent-role"
+                  value={role}
+                  onChange={(event) => setRole(event.target.value as AgentRole)}
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden
+                >
+                  {ROLES.map((entry) => (
+                    <option key={entry.value} value={entry.value}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </Select>
+                <FieldHint>{ROLES.find((entry) => entry.value === role)?.hint}</FieldHint>
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="agent-prompt">System prompt</Label>
-              <textarea
-                id="agent-prompt"
-                value={systemPrompt}
-                onChange={(event) => setSystemPrompt(event.target.value)}
-                rows={4}
-                placeholder="You are a careful research assistant."
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
+              <div className="space-y-2">
+                <Label htmlFor="agent-prompt">System prompt</Label>
+                <Textarea
+                  id="agent-prompt"
+                  value={systemPrompt}
+                  onChange={(event) => setSystemPrompt(event.target.value)}
+                  rows={4}
+                  placeholder="You are a careful research assistant."
+                />
+              </div>
 
-            <Button type="submit" disabled={createAgent.isPending || !name.trim()}>
-              {createAgent.isPending ? 'Creating…' : 'Create agent'}
+              {createAgent.isError ? (
+                <FieldError>{(createAgent.error as Error).message}</FieldError>
+              ) : null}
+
+              <div className="flex items-center gap-2">
+                <Button type="submit" loading={createAgent.isPending} disabled={!name.trim()}>
+                  Create agent
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setComposing(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {isLoading ? (
+        <ListSkeleton rows={3} />
+      ) : !agents || agents.length === 0 ? (
+        <EmptyState
+          icon={Bot}
+          title="No agents yet"
+          description="An agent needs a name, a model and a prompt. Everything else can change later."
+          action={
+            <Button onClick={() => setComposing(true)}>
+              <Plus />
+              Create your first agent
             </Button>
-
-            {createAgent.isError ? (
-              <p className="text-sm text-destructive">{(createAgent.error as Error).message}</p>
-            ) : null}
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Your agents</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
-          ) : !agents || agents.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No agents yet.</p>
-          ) : (
-            agents.map((agent) => (
+          }
+        />
+      ) : (
+        <ul className="space-y-2.5">
+          {agents.map((agent, index) => (
+            <li
+              key={agent.id}
+              className="animate-in-up"
+              style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+            >
               <Link
-                key={agent.id}
                 href={`/agents/${agent.id}`}
-                className="flex items-center justify-between rounded-md border px-4 py-3 transition-colors hover:bg-accent"
+                className="group flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:-translate-y-px hover:border-border-strong hover:shadow-elevated"
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium">{agent.name}</p>
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary transition-transform duration-150 ease-out group-hover:scale-105">
+                  <Bot className="size-[18px]" aria-hidden />
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-sm font-medium">{agent.name}</p>
                     {agent.role !== 'custom' ? (
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">
+                      <Badge tone="outline" size="sm" className="capitalize">
                         {agent.role}
-                      </span>
+                      </Badge>
                     ) : null}
                     {agent.canDelegate ? (
-                      <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] text-blue-900 dark:bg-blue-950 dark:text-blue-200">
-                        delegates
-                      </span>
+                      <Badge tone="brand" size="sm">
+                        Delegates
+                      </Badge>
                     ) : null}
                   </div>
-                  <p className="text-xs text-muted-foreground">{agent.model}</p>
+                  <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                    {agent.model}
+                  </p>
                 </div>
-                <span className="text-xs text-muted-foreground">Open</span>
+
+                <ChevronRight
+                  className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-150 ease-out group-hover:translate-x-0.5 group-hover:text-foreground"
+                  aria-hidden
+                />
               </Link>
-            ))
-          )}
-        </CardContent>
-      </Card>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

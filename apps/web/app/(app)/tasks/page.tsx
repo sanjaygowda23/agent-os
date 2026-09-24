@@ -12,8 +12,10 @@ import { useState } from 'react';
 
 import { ApprovalQueue } from '@/components/approval-queue';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
+import { ListSkeleton } from '@/components/ui/states';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAgents } from '@/lib/agents';
 import {
@@ -66,12 +68,11 @@ export default function TasksPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Tasks</h1>
-        <p className="text-sm text-muted-foreground">
-          Work that runs in the background, now or on a schedule.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Operate"
+        title="Tasks"
+        description="Work that runs in the background, now or on a schedule."
+      />
 
       <ApprovalQueue />
 
@@ -96,33 +97,31 @@ export default function TasksPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="task-agent">Agent</Label>
-                <select
+                <Select
                   id="task-agent"
                   value={selectedAgent}
                   onChange={(event) => setAgentId(event.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
                   {agents?.map((agent) => (
                     <option key={agent.id} value={agent.id}>
                       {agent.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="task-kind">Kind</Label>
-                <select
+                <Select
                   id="task-kind"
                   value={kind}
                   onChange={(event) => setKind(event.target.value as TaskKind)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
                   <option value="once">Run once, in the background</option>
                   <option value="scheduled">Repeat on a schedule</option>
-                </select>
+                </Select>
               </div>
 
               {kind === 'scheduled' ? (
@@ -142,13 +141,12 @@ export default function TasksPage() {
 
             <div className="space-y-2">
               <Label htmlFor="task-input">Message to the agent</Label>
-              <textarea
+              <Textarea
                 id="task-input"
                 rows={3}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 placeholder="Summarise new agent frameworks and save a PDF report."
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
 
@@ -169,12 +167,15 @@ export default function TasksPage() {
         </CardHeader>
         <CardContent className="space-y-2">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <ListSkeleton rows={2} />
           ) : !tasks || tasks.length === 0 ? (
             <p className="text-sm text-muted-foreground">No tasks yet.</p>
           ) : (
             tasks.map((task) => (
-              <div key={task.id} className="rounded-md border px-4 py-3">
+              <div
+                key={task.id}
+                className="rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:border-border-strong hover:shadow-elevated"
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">

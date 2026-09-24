@@ -72,9 +72,7 @@ interface ToolRowProps {
 
 function ToolRow({ descriptor, assignment, onSave, onRemove, saving }: ToolRowProps) {
   const [open, setOpen] = useState(false);
-  const [timeoutMs, setTimeoutMs] = useState(
-    assignment?.timeoutMs ?? descriptor.defaultTimeoutMs,
-  );
+  const [timeoutMs, setTimeoutMs] = useState(assignment?.timeoutMs ?? descriptor.defaultTimeoutMs);
   const [maxAttempts, setMaxAttempts] = useState(
     assignment?.retryPolicy.maxAttempts ?? descriptor.defaultRetryPolicy.maxAttempts,
   );
@@ -105,7 +103,7 @@ function ToolRow({ descriptor, assignment, onSave, onRemove, saving }: ToolRowPr
   };
 
   return (
-    <div className="rounded-md border px-4 py-3">
+    <div className="rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:border-border-strong hover:shadow-elevated">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -113,14 +111,14 @@ function ToolRow({ descriptor, assignment, onSave, onRemove, saving }: ToolRowPr
             <span
               className={`rounded px-1.5 py-0.5 text-[10px] ${
                 isWrite
-                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
+                  ? 'border border-warning/20 bg-warning-subtle text-warning'
                   : 'bg-muted text-muted-foreground'
               }`}
             >
               {describeMode(descriptor.defaultPermissions.mode)}
             </span>
             {assignment ? (
-              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+              <span className="rounded border border-success/20 bg-success-subtle px-1.5 py-0.5 text-[10px] font-medium text-success">
                 assigned
               </span>
             ) : null}

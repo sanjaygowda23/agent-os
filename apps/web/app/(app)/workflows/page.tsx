@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
+import { ListSkeleton } from '@/components/ui/states';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,12 +30,11 @@ export default function WorkflowsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Workflows</h1>
-        <p className="text-sm text-muted-foreground">
-          Arrange agents, tools, conditions and approvals into a graph, then run it.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Operate"
+        title="Workflows"
+        description="Arrange agents, tools, conditions and approvals into a graph, then run it."
+      />
 
       <Card>
         <CardHeader>
@@ -68,14 +69,14 @@ export default function WorkflowsPage() {
         </CardHeader>
         <CardContent className="space-y-2">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <ListSkeleton rows={2} />
           ) : !workflows || workflows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No workflows yet.</p>
           ) : (
             workflows.map((workflow) => (
               <div
                 key={workflow.id}
-                className="flex items-center justify-between gap-3 rounded-md border px-4 py-3"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:border-border-strong hover:shadow-elevated"
               >
                 <Link href={`/workflows/${workflow.id}`} className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{workflow.name}</p>

@@ -14,6 +14,19 @@ npx --yes pnpm@9.12.0 --filter @agent-os/web typecheck
 works. Run the whole workspace with `-r typecheck` if you touched
 `packages/types` or `packages/llm`, since the web app consumes both.
 
+## When a CSS change produces a module-not-found
+
+`Module not found: Can't resolve './...'` pointing at `app/globals.css` means
+Tailwind compiled an arbitrary utility containing a `url()` into a real rule.
+Tailwind scans raw file text, so this happens even when the utility only
+appears inside a comment. Remove it, then clear the cache — Next holds the
+broken CSS after the source is fixed:
+
+```bash
+# stop the dev server first
+rm -rf apps/web/.next
+```
+
 ## Never build while the dev server is running
 
 `next build` and `next dev` share `.next`. Running the build against a live dev
@@ -83,6 +96,16 @@ with sync_playwright() as p:
 
 Then **read the screenshot**. A blank frame is a failure, not a pass.
 
+### Dark mode
+
+The theme class is applied by an inline script in `app/layout.tsx` before first
+paint, reading `localStorage['agent-os.theme']`. Setting the class on a live
+page therefore does not survive the next navigation. Seed it instead:
+
+```python
+page.add_init_script("try{localStorage.setItem('agent-os.theme','dark')}catch(e){}")
+```
+
 ### Selector notes for this app
 
 - Form controls all have ids: `#name`, `#email`, `#password`, `#workspace-name`,
@@ -90,7 +113,8 @@ Then **read the screenshot**. A blank frame is a failure, not a pass.
 - `<option>` elements are never "visible" to Playwright. `wait_for_selector`
   on an option times out even when the select is populated — wait for the
   `<select>` and poll `locator("#agent-model option").count()` instead.
-- Tabs on the agent detail page are buttons: `get_by_role("button", name="Tools")`.
+- Tabs on the agent detail page are a segmented control: `get_by_role("tab", name="Tools")`.
+- The agent create form is collapsed behind a `New agent` button.
 - The chat composer is `get_by_placeholder("Send a message")`; the submit button
   is `Send`, and it is replaced by a red `Stop` while a run is in flight.
 - Two console 401s on the signed-out landing page (`/api/auth/get-session` and
@@ -102,6 +126,6 @@ Drive to the point where a user would see something, then confirm:
 
 - the four states render — force each one (no workspace, a failing request, an
   empty list, a populated list) rather than assuming;
-- dark mode, by toggling the `dark` class on `<html>`, if you touched colors;
+- both themes, seeded as above, if you touched colour;
 - the page at a narrow viewport if you touched layout;
 - no new `pageerror` or `console.error` entries.

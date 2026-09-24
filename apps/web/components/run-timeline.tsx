@@ -19,7 +19,6 @@
 import type { RunEvent, RunEventData, RunEventType } from '@agent-os/types';
 import {
   AlertTriangle,
-  Ban,
   Check,
   ChevronRight,
   CircleDot,
@@ -29,7 +28,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -267,6 +266,11 @@ export function buildTimeline(events: RunEvent[]): TimelineEntry[] {
   return entries;
 }
 
+/**
+ * The tool inspector (Section 12): the exact input the model sent and the
+ * exact result it got back. Input and output sit side by side on a wide
+ * screen because the question is almost always "given that, why this?".
+ */
 function Inspector({ entry }: { entry: TimelineEntry }) {
   const hasInput = entry.input !== undefined;
   const hasOutput = entry.output !== undefined && entry.output !== null;
@@ -274,31 +278,16 @@ function Inspector({ entry }: { entry: TimelineEntry }) {
   if (!hasInput && !hasOutput && !entry.error) return null;
 
   return (
-    <div className="mt-2 space-y-2 border-l-2 border-muted pl-3">
-      {hasInput ? (
-        <div>
-          <p className="text-[10px] font-medium uppercase text-muted-foreground">Input</p>
-          <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted/60 p-2 text-xs">
-            {typeof entry.input === 'string' ? entry.input : JSON.stringify(entry.input, null, 2)}
-          </pre>
-        </div>
-      ) : null}
-
-      {hasOutput ? (
-        <div>
-          <p className="text-[10px] font-medium uppercase text-muted-foreground">Output</p>
-          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-muted/60 p-2 text-xs">
-            {typeof entry.output === 'string'
-              ? entry.output
-              : JSON.stringify(entry.output, null, 2)}
-          </pre>
-        </div>
-      ) : null}
+    <div className="mt-3 animate-slide-down space-y-3">
+      <div className={cn('grid gap-3', hasInput && hasOutput && 'lg:grid-cols-2')}>
+        {hasInput ? <Payload label="Input" value={entry.input} /> : null}
+        {hasOutput ? <Payload label="Output" value={entry.output} /> : null}
+      </div>
 
       {entry.error ? (
         <div>
-          <p className="text-[10px] font-medium uppercase text-destructive">Error</p>
-          <pre className="mt-1 max-h-32 overflow-auto rounded bg-destructive/10 p-2 text-xs text-destructive">
+          <PayloadLabel tone="danger">Error</PayloadLabel>
+          <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg border border-destructive/25 bg-destructive-subtle p-3 font-mono text-xs leading-relaxed text-destructive">
             {entry.error}
           </pre>
         </div>
@@ -307,21 +296,64 @@ function Inspector({ entry }: { entry: TimelineEntry }) {
   );
 }
 
-export function RunTimeline({
-  events,
-  live = false,
+function PayloadLabel({
+  children,
+  tone = 'muted',
 }: {
-  events: RunEvent[];
-  live?: boolean;
+  children: ReactNode;
+  tone?: 'muted' | 'danger';
 }) {
+  return (
+    <p
+      className={cn(
+        'text-[10px] font-semibold uppercase tracking-[0.1em]',
+        tone === 'danger' ? 'text-destructive' : 'text-muted-foreground',
+      )}
+    >
+      {children}
+    </p>
+  );
+}
+
+function Payload({ label, value }: { label: string; value: unknown }) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+
+  return (
+    <div className="min-w-0">
+      <PayloadLabel>{label}</PayloadLabel>
+      <pre className="mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-foreground/85">
+        {text}
+      </pre>
+    </div>
+  );
+}
+
+/** Icon tint by outcome, so a glance down the rail reads as a status column. */
+function toneFor(entry: TimelineEntry) {
+  if (entry.ok === false) return 'border-destructive/25 bg-destructive-subtle text-destructive';
+  if (entry.kind === 'approval') return 'border-warning/25 bg-warning-subtle text-warning';
+  if (entry.kind === 'delegation') return 'border-info/25 bg-info-subtle text-info';
+  if (entry.ok === true) return 'border-success/25 bg-success-subtle text-success';
+  if (entry.kind === 'tool') return 'border-primary/20 bg-primary-subtle text-primary';
+  return 'border-border bg-muted text-muted-foreground';
+}
+
+export function RunTimeline({ events, live = false }: { events: RunEvent[]; live?: boolean }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const entries = buildTimeline(events);
 
   if (entries.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        {live ? 'Waiting for the run to start…' : 'This run recorded no events.'}
-      </p>
+      <div className="flex items-center gap-2.5 py-6 text-sm text-muted-foreground">
+        {live ? (
+          <>
+            <span className="pulse-dot size-1.5 rounded-full bg-info text-info" aria-hidden />
+            Waiting for the run to start…
+          </>
+        ) : (
+          'This run recorded no events.'
+        )}
+      </div>
     );
   }
 
@@ -334,88 +366,105 @@ export function RunTimeline({
     });
 
   return (
-    <ol className="space-y-1">
-      {entries.map((entry) => {
+    <ol className="relative">
+      {/* The rail. Runs behind the icons and stops short at both ends, so a
+          finished run does not trail off into nothing. */}
+      <span className="absolute bottom-6 left-[15px] top-6 w-px bg-border" aria-hidden />
+
+      {entries.map((entry, index) => {
         const Icon = iconFor(entry);
         const expandable =
           entry.input !== undefined || entry.output !== undefined || Boolean(entry.error);
         const isOpen = open.has(entry.key);
+        const isLast = index === entries.length - 1;
 
         return (
-          <li key={entry.key} className="rounded-md border px-3 py-2">
-            <button
-              type="button"
-              onClick={() => expandable && toggle(entry.key)}
-              className={cn(
-                'flex w-full items-start gap-2 text-left',
-                expandable ? 'cursor-pointer' : 'cursor-default',
-              )}
-            >
-              <Icon
+          <li
+            key={entry.key}
+            className="relative animate-in-up pb-1"
+            style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
+          >
+            <div className="flex gap-3">
+              <span
                 className={cn(
-                  'mt-0.5 h-4 w-4 shrink-0',
-                  entry.ok === false
-                    ? 'text-destructive'
-                    : entry.kind === 'approval'
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : entry.kind === 'delegation'
-                        ? 'text-blue-600 dark:text-blue-400'
-                        : entry.ok === true
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-muted-foreground',
+                  'relative z-10 mt-1 grid size-8 shrink-0 place-items-center rounded-full border bg-card',
+                  toneFor(entry),
                 )}
-              />
+              >
+                <Icon className="size-[15px]" aria-hidden />
+                {live && isLast && entry.kind !== 'terminal' ? (
+                  <span className="pulse-dot absolute inset-0 rounded-full" aria-hidden />
+                ) : null}
+              </span>
 
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-2">
+              <div
+                className={cn(
+                  'min-w-0 flex-1 rounded-lg px-3 py-2 transition-colors',
+                  expandable && 'cursor-pointer hover:bg-accent/60',
+                  isOpen && 'bg-accent/50',
+                )}
+                onClick={() => expandable && toggle(entry.key)}
+                role={expandable ? 'button' : undefined}
+                tabIndex={expandable ? 0 : undefined}
+                aria-expanded={expandable ? isOpen : undefined}
+                onKeyDown={(event) => {
+                  if (!expandable) return;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    toggle(entry.key);
+                  }
+                }}
+              >
+                <div className="flex items-baseline justify-between gap-3">
                   <span
                     className={cn(
-                      'truncate text-sm',
-                      entry.kind === 'tool' && 'font-mono',
-                      entry.kind === 'terminal' && 'font-medium',
+                      'min-w-0 truncate text-sm',
+                      entry.kind === 'tool' && 'font-mono font-medium',
+                      entry.kind === 'terminal' && 'font-semibold',
                     )}
                   >
                     {entry.title}
                   </span>
-                  <span className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
-                    <Clock className="h-3 w-3" />
-                    {entry.at.toLocaleTimeString()}
+
+                  <span className="flex shrink-0 items-center gap-2">
+                    {entry.durationMs !== undefined ? (
+                      <span className="tabular rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        {entry.durationMs}ms
+                      </span>
+                    ) : null}
+                    <span className="tabular flex items-center gap-1 text-[10px] text-muted-foreground/70">
+                      <Clock className="size-3" aria-hidden />
+                      {entry.at.toLocaleTimeString()}
+                    </span>
+                    {expandable ? (
+                      <ChevronRight
+                        className={cn(
+                          'size-3.5 text-muted-foreground transition-transform duration-200 ease-out',
+                          isOpen && 'rotate-90',
+                        )}
+                        aria-hidden
+                      />
+                    ) : null}
                   </span>
-                </span>
+                </div>
 
                 {entry.detail ? (
-                  <span
+                  <p
                     className={cn(
-                      'mt-0.5 block truncate text-xs',
+                      'mt-0.5 truncate text-xs',
                       entry.ok === false ? 'text-destructive' : 'text-muted-foreground',
                     )}
                   >
                     {entry.detail}
-                  </span>
+                  </p>
                 ) : null}
-              </span>
 
-              {expandable ? (
-                <ChevronRight
-                  className={cn(
-                    'mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform',
-                    isOpen && 'rotate-90',
-                  )}
-                />
-              ) : null}
-            </button>
-
-            {expandable && isOpen ? <Inspector entry={entry} /> : null}
+                {isOpen ? <Inspector entry={entry} /> : null}
+              </div>
+            </div>
           </li>
         );
       })}
-
-      {live ? (
-        <li className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
-          <Ban className="h-3 w-3 animate-pulse" />
-          Running…
-        </li>
-      ) : null}
     </ol>
   );
 }

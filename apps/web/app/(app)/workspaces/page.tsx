@@ -1,18 +1,17 @@
 'use client';
 
+import { Check, Layers, Plus } from 'lucide-react';
 import { useState } from 'react';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { FieldError, Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/ui/page-header';
+import { ListSkeleton } from '@/components/ui/states';
 import { useCreateWorkspace, useWorkspaces } from '@/lib/workspaces';
+import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 export default function WorkspacesPage() {
@@ -40,23 +39,31 @@ export default function WorkspacesPage() {
     );
   };
 
+  const isFirstRun = !isLoading && (!workspaces || workspaces.length === 0);
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Workspaces</h1>
-        <p className="text-sm text-muted-foreground">
-          A workspace is the boundary for agents, knowledge and runs.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Workspace"
+        title={isFirstRun ? 'Create your first workspace' : 'Workspaces'}
+        description="A workspace is the boundary for agents, knowledge and runs. Nothing crosses between them."
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Create a workspace</CardTitle>
+      <Card
+        variant={isFirstRun ? 'raised' : 'default'}
+        className={isFirstRun ? 'relative overflow-hidden' : undefined}
+      >
+        {isFirstRun ? <div className="aurora opacity-30" aria-hidden /> : null}
+        <CardHeader className="relative">
+          <CardTitle className="flex items-center gap-2">
+            <Plus className="size-4 text-primary" aria-hidden />
+            Create a workspace
+          </CardTitle>
           <CardDescription>You become its owner.</CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={handleCreate} className="flex items-end gap-3">
-            <div className="flex-1 space-y-2">
+        <CardContent className="relative">
+          <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[14rem] flex-1 space-y-2">
               <Label htmlFor="workspace-name">Name</Label>
               <Input
                 id="workspace-name"
@@ -64,60 +71,81 @@ export default function WorkspacesPage() {
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Acme Research"
                 maxLength={120}
+                autoFocus={isFirstRun}
               />
             </div>
-            <Button type="submit" disabled={createWorkspace.isPending || !name.trim()}>
-              {createWorkspace.isPending ? 'Creating…' : 'Create'}
+            <Button type="submit" loading={createWorkspace.isPending} disabled={!name.trim()}>
+              Create
             </Button>
           </form>
 
           {createWorkspace.isError ? (
-            <p className="mt-3 text-sm text-destructive">
-              {(createWorkspace.error as Error).message}
-            </p>
+            <FieldError className="mt-3">{(createWorkspace.error as Error).message}</FieldError>
           ) : null}
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Your workspaces</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
-          ) : !workspaces || workspaces.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No workspaces yet. Create one above to get started.
-            </p>
-          ) : (
-            workspaces.map((workspace) => (
+      {isLoading ? (
+        <ListSkeleton rows={2} />
+      ) : isFirstRun ? null : (
+        <div className="space-y-2.5">
+          {workspaces!.map((workspace, index) => {
+            const isActive = workspace.id === activeWorkspaceId;
+
+            return (
               <div
                 key={workspace.id}
-                className="flex items-center justify-between rounded-md border px-4 py-3"
+                className={cn(
+                  'animate-in-up flex items-center gap-3.5 rounded-xl border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out',
+                  isActive ? 'border-primary-muted bg-primary-subtle' : 'border-border',
+                )}
+                style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
               >
-                <div>
-                  <p className="text-sm font-medium">{workspace.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    /{workspace.slug} · {workspace.role}
+                <span
+                  className={cn(
+                    'grid size-10 shrink-0 place-items-center rounded-lg text-sm font-semibold',
+                    isActive
+                      ? 'bg-primary text-primary-foreground shadow-glow'
+                      : 'bg-muted text-muted-foreground',
+                  )}
+                  aria-hidden
+                >
+                  {workspace.name.charAt(0).toUpperCase()}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{workspace.name}</p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="font-mono">/{workspace.slug}</span>
+                    <span className="text-muted-foreground/40" aria-hidden>
+                      ·
+                    </span>
+                    <Badge tone="outline" size="sm" className="capitalize">
+                      {workspace.role}
+                    </Badge>
                   </p>
                 </div>
-                {workspace.id === activeWorkspaceId ? (
-                  <span className="rounded bg-accent px-2 py-1 text-xs font-medium">Active</span>
+
+                {isActive ? (
+                  <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-primary">
+                    <Check className="size-3.5" aria-hidden />
+                    Active
+                  </span>
                 ) : (
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setActiveWorkspace(workspace.id)}
                   >
+                    <Layers />
                     Switch
                   </Button>
                 )}
               </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

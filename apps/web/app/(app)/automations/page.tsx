@@ -10,6 +10,8 @@
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
+import { ListSkeleton } from '@/components/ui/states';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAgents } from '@/lib/agents';
 import { useTasks, useUpdateTask } from '@/lib/operations';
@@ -26,12 +28,11 @@ export default function AutomationsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Automations</h1>
-        <p className="text-sm text-muted-foreground">
-          Scheduled tasks, and workflows you have arranged as a graph.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Operate"
+        title="Automations"
+        description="Scheduled tasks, and workflows you have arranged as a graph."
+      />
 
       {/* Section 12 fixes the sidebar at ten entries, so the workflow
           builder lives here rather than becoming an eleventh. */}
@@ -54,7 +55,7 @@ export default function AutomationsPage() {
                 <Link
                   key={workflow.id}
                   href={`/workflows/${workflow.id}`}
-                  className="block rounded-md border px-4 py-3 transition-colors hover:bg-accent"
+                  className="block rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:border-border-strong hover:shadow-elevated"
                 >
                   <p className="text-sm font-medium">{workflow.name}</p>
                   <p className="text-xs text-muted-foreground">
@@ -80,7 +81,7 @@ export default function AutomationsPage() {
         </CardHeader>
         <CardContent className="space-y-2">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <ListSkeleton rows={2} />
           ) : scheduled.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Nothing scheduled.{' '}
@@ -93,7 +94,7 @@ export default function AutomationsPage() {
             scheduled.map((task) => (
               <div
                 key={task.id}
-                className="flex items-start justify-between gap-3 rounded-md border px-4 py-3"
+                className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:border-border-strong hover:shadow-elevated"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">

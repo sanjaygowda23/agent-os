@@ -15,6 +15,7 @@ import type { Memory, MemoryKind } from '@agent-os/types';
 import { Brain, History, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { ListSkeleton } from '@/components/ui/states';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDeleteMemory, useMemories } from '@/lib/knowledge';
@@ -45,7 +46,7 @@ export function AgentMemoryTab({ agentId }: { agentId: string }) {
     });
   }, [memories, filter, query]);
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (isLoading) return <ListSkeleton rows={2} />;
 
   if (!memories || memories.length === 0) {
     return (
@@ -110,16 +111,14 @@ function MemoryCard({ memory, onForget }: { memory: Memory; onForget: () => void
   const Icon = memory.kind === 'episodic' ? History : Brain;
 
   return (
-    <div className="rounded-md border px-4 py-3">
+    <div className="rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:border-border-strong hover:shadow-elevated">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <Icon
               className={cn(
                 'h-3.5 w-3.5',
-                memory.kind === 'episodic'
-                  ? 'text-muted-foreground'
-                  : 'text-blue-600 dark:text-blue-400',
+                memory.kind === 'episodic' ? 'text-muted-foreground' : 'text-info',
               )}
             />
             <span className="text-[10px] uppercase text-muted-foreground">

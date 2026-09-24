@@ -7,8 +7,12 @@
  */
 import type { WorkspaceMemberWithUser } from '@agent-os/types';
 import { useQuery } from '@tanstack/react-query';
+import { Settings as SettingsIcon } from 'lucide-react';
 
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
+import { EmptyState, ListSkeleton } from '@/components/ui/states';
 import { apiFetch } from '@/lib/api';
 import { useCurrentWorkspace, workspaceKeys } from '@/lib/workspaces';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -28,37 +32,54 @@ export default function SettingsPage() {
   });
 
   if (!activeWorkspaceId) {
-    return <p className="text-sm text-muted-foreground">Select a workspace first.</p>;
+    return (
+      <div className="mx-auto max-w-3xl">
+        <EmptyState
+          icon={SettingsIcon}
+          title="Select a workspace first"
+          description="Settings apply to one workspace at a time."
+        />
+      </div>
+    );
   }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">{workspace?.name ?? 'Workspace'}</p>
-      </div>
+      <PageHeader
+        eyebrow="Workspace"
+        title="Settings"
+        description={workspace?.name ? `Configuration for ${workspace.name}.` : 'Configuration.'}
+      />
 
       <Card>
         <CardHeader>
           <CardTitle>Members</CardTitle>
           <CardDescription>Who can access this workspace, and with what role.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent className="space-y-2.5">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <ListSkeleton rows={2} />
           ) : (
             members?.map((member) => (
               <div
                 key={member.id}
-                className="flex items-center justify-between rounded-md border px-4 py-3"
+                className="flex items-center gap-3.5 rounded-xl border border-border bg-surface px-4 py-3"
               >
-                <div>
-                  <p className="text-sm font-medium">{member.user.name || member.user.email}</p>
-                  <p className="text-xs text-muted-foreground">{member.user.email}</p>
-                </div>
-                <span className="rounded bg-muted px-2 py-1 text-xs font-medium">
-                  {member.role}
+                <span
+                  className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-subtle text-sm font-semibold text-primary"
+                  aria-hidden
+                >
+                  {(member.user.name || member.user.email).charAt(0).toUpperCase()}
                 </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {member.user.name || member.user.email}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{member.user.email}</p>
+                </div>
+                <Badge tone={member.role === 'owner' ? 'brand' : 'neutral'} className="capitalize">
+                  {member.role}
+                </Badge>
               </div>
             ))
           )}

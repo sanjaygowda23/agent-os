@@ -14,6 +14,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { RunTimeline } from '@/components/run-timeline';
+import { ListSkeleton } from '@/components/ui/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -53,7 +54,7 @@ export default function WorkflowEditorPage() {
   );
 
   if (isLoading || !data) {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
+    return <ListSkeleton rows={3} />;
   }
 
   return (
@@ -78,9 +79,7 @@ export default function WorkflowEditorPage() {
           </Button>
           <Button
             disabled={execute.isPending || issues.length > 0}
-            onClick={() =>
-              execute.mutate(input, { onSuccess: (result) => setRunId(result.runId) })
-            }
+            onClick={() => execute.mutate(input, { onSuccess: (result) => setRunId(result.runId) })}
           >
             {execute.isPending ? 'Starting…' : 'Run'}
           </Button>
@@ -88,7 +87,7 @@ export default function WorkflowEditorPage() {
       </div>
 
       {issues.length > 0 ? (
-        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-900 dark:bg-amber-950/40">
+        <div className="rounded-xl border border-warning/30 bg-warning-subtle px-4 py-3">
           <ul className="space-y-1 text-xs">
             {issues.map((issue, index) => (
               <li key={index}>

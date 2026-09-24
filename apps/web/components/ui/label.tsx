@@ -11,10 +11,28 @@ const Label = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <LabelPrimitive.Root
     ref={ref}
-    className={cn('text-sm font-medium leading-none peer-disabled:opacity-70', className)}
+    className={cn(
+      'text-[13px] font-medium leading-none tracking-[-0.005em] text-foreground',
+      'peer-disabled:opacity-70',
+      className,
+    )}
     {...props}
   />
 ));
 Label.displayName = LabelPrimitive.Root.displayName;
 
-export { Label };
+/** The hint under a field. Kept here so the spacing stays consistent. */
+function FieldHint({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
+  return (
+    <p className={cn('text-xs leading-relaxed text-muted-foreground', className)} {...props} />
+  );
+}
+
+/** A field's error. Announced, because a silent red line helps nobody. */
+function FieldError({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
+  return (
+    <p role="alert" className={cn('text-xs font-medium text-destructive', className)} {...props} />
+  );
+}
+
+export { Label, FieldHint, FieldError };

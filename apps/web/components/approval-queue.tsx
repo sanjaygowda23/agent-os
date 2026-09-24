@@ -5,8 +5,10 @@
  *
  * A run is *paused* behind each of these, so the arguments are shown in full:
  * approving without seeing exactly what the tool was asked to do would make
- * the gate ceremonial.
+ * the gate ceremonial. The card is deliberately the loudest thing on any page
+ * it appears on — it is the one place the product asks the human to act.
  */
+import { Check, ShieldQuestion, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -21,7 +23,12 @@ export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
 
   if (isLoading || !approvals || approvals.length === 0) {
     if (compact) return null;
-    return <p className="text-sm text-muted-foreground">Nothing is waiting for approval.</p>;
+    return (
+      <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-border bg-surface/60 px-4 py-8 text-sm text-muted-foreground">
+        <Check className="size-4 text-success" aria-hidden />
+        Nothing is waiting for approval.
+      </div>
+    );
   }
 
   const body = (
@@ -29,32 +36,44 @@ export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
       {approvals.map((approval) => (
         <div
           key={approval.id}
-          className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-900 dark:bg-amber-950/40"
+          className="animate-scale-in overflow-hidden rounded-xl border border-warning/30 bg-warning-subtle shadow-elevated"
         >
-          <p className="text-sm font-medium">
-            <code>{approval.toolName}</code> is waiting for approval
-          </p>
+          <div className="flex items-start gap-3 px-4 pt-4">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-warning/30 bg-card text-warning">
+              <ShieldQuestion className="size-[18px]" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">
+                <code className="font-mono">{approval.toolName}</code> is waiting for approval
+              </p>
+              <p className="tabular mt-0.5 text-xs text-warning">
+                The run is paused. Expires {new Date(approval.expiresAt).toLocaleTimeString()}.
+              </p>
+            </div>
+          </div>
 
-          <pre className="mt-2 max-h-40 overflow-auto rounded bg-background/70 p-2 text-xs">
-            {JSON.stringify(approval.arguments, null, 2)}
-          </pre>
+          <div className="px-4 pt-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+              Arguments
+            </p>
+            <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs leading-relaxed">
+              {JSON.stringify(approval.arguments, null, 2)}
+            </pre>
+          </div>
 
-          <p className="mt-1 text-xs text-muted-foreground">
-            Expires {new Date(approval.expiresAt).toLocaleTimeString()}
-          </p>
-
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-warning/20 bg-card/50 px-4 py-3">
             <Input
               placeholder="Reason (optional)"
               value={reasons[approval.id] ?? ''}
               onChange={(event) =>
                 setReasons((current) => ({ ...current, [approval.id]: event.target.value }))
               }
-              className="h-8"
+              className="h-9 min-w-[10rem] flex-1"
+              aria-label={`Reason for deciding ${approval.toolName}`}
             />
             <Button
               size="sm"
-              disabled={decide.isPending}
+              loading={decide.isPending}
               onClick={() =>
                 decide.mutate({
                   id: approval.id,
@@ -63,12 +82,14 @@ export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
                 })
               }
             >
+              <Check />
               Approve
             </Button>
             <Button
               size="sm"
-              variant="destructive"
+              variant="outline"
               disabled={decide.isPending}
+              className="text-destructive hover:border-destructive/40 hover:bg-destructive-subtle"
               onClick={() =>
                 decide.mutate({
                   id: approval.id,
@@ -77,6 +98,7 @@ export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
                 })
               }
             >
+              <X />
               Deny
             </Button>
           </div>
@@ -84,7 +106,9 @@ export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
       ))}
 
       {decide.isError ? (
-        <p className="text-sm text-destructive">{(decide.error as Error).message}</p>
+        <p role="alert" className="text-sm text-destructive">
+          {(decide.error as Error).message}
+        </p>
       ) : null}
     </div>
   );

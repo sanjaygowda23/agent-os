@@ -6,6 +6,7 @@
  * All five tabs are live as of Step 4.
  */
 import type { AgentRole } from '@agent-os/types';
+import { ArrowLeft, Bot, Check, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
@@ -13,12 +14,14 @@ import { useState } from 'react';
 import { AgentChat } from '@/components/agent-chat';
 import { AgentMemoryTab } from '@/components/agent-memory-tab';
 import { AgentToolsTab } from '@/components/agent-tools-tab';
+import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { Input, Select, Textarea } from '@/components/ui/input';
+import { FieldError, FieldHint, Label } from '@/components/ui/label';
+import { EmptyState, ListSkeleton, Skeleton } from '@/components/ui/states';
 import { useAgent, useModels, useRuns, useUpdateAgent } from '@/lib/agents';
+import { cn } from '@/lib/utils';
 
 const TABS = ['Chat', 'Runs', 'Tools', 'Memory', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -30,29 +33,96 @@ export default function AgentPage() {
   const [tab, setTab] = useState<Tab>('Chat');
   const { data, isLoading } = useAgent(agentId);
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  if (!data) return <p className="text-sm text-muted-foreground">Agent not found.</p>;
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-6">
+        <Skeleton className="h-9 w-56" />
+        <Skeleton className="h-10 w-full max-w-md" />
+        <Skeleton className="h-80 rounded-xl" />
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="mx-auto max-w-4xl">
+        <EmptyState
+          icon={Bot}
+          title="Agent not found"
+          description="It may belong to another workspace, or have been deleted."
+          action={
+            <Button variant="outline" asChild>
+              <Link href="/agents">
+                <ArrowLeft />
+                Back to agents
+              </Link>
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   const { agent, tools } = data;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{agent.name}</h1>
-        <p className="text-sm text-muted-foreground">{agent.model}</p>
+        <Link
+          href="/agents"
+          className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden />
+          Agents
+        </Link>
+
+        <div className="mt-3 flex items-center gap-3.5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-subtle text-primary">
+            <Bot className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h1 className="truncate text-[24px] font-semibold leading-tight tracking-[-0.022em]">
+              {agent.name}
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs text-muted-foreground">{agent.model}</span>
+              {agent.role !== 'custom' ? (
+                <Badge tone="outline" size="sm" className="capitalize">
+                  {agent.role}
+                </Badge>
+              ) : null}
+              {agent.canDelegate ? (
+                <Badge tone="brand" size="sm">
+                  Delegates
+                </Badge>
+              ) : null}
+              <Badge tone="neutral" size="sm">
+                {tools.length} tool{tools.length === 1 ? '' : 's'}
+              </Badge>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="flex gap-1 border-b">
+      {/* Segmented control. A pill that slides reads as one control rather
+          than five buttons that happen to sit together. */}
+      <div
+        role="tablist"
+        aria-label="Agent sections"
+        className="inline-flex w-full max-w-lg gap-0.5 rounded-xl border border-border bg-surface p-1 shadow-subtle"
+      >
         {TABS.map((entry) => (
           <button
             key={entry}
             type="button"
+            role="tab"
+            aria-selected={tab === entry}
             onClick={() => setTab(entry)}
             className={cn(
-              'border-b-2 px-4 py-2 text-sm transition-colors',
+              'flex-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all duration-150 ease-out',
               tab === entry
-                ? 'border-primary font-medium'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
+                ? 'bg-card text-foreground shadow-subtle'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {entry}
@@ -60,11 +130,13 @@ export default function AgentPage() {
         ))}
       </div>
 
-      {tab === 'Chat' ? <AgentChat agent={agent} /> : null}
-      {tab === 'Runs' ? <RunsTab agentId={agentId} /> : null}
-      {tab === 'Tools' ? <AgentToolsTab agentId={agentId} tools={tools} /> : null}
-      {tab === 'Memory' ? <AgentMemoryTab agentId={agentId} /> : null}
-      {tab === 'Settings' ? <SettingsTab agentId={agentId} agent={agent} /> : null}
+      <div className="animate-fade-in">
+        {tab === 'Chat' ? <AgentChat agent={agent} /> : null}
+        {tab === 'Runs' ? <RunsTab agentId={agentId} /> : null}
+        {tab === 'Tools' ? <AgentToolsTab agentId={agentId} tools={tools} /> : null}
+        {tab === 'Memory' ? <AgentMemoryTab agentId={agentId} /> : null}
+        {tab === 'Settings' ? <SettingsTab agentId={agentId} agent={agent} /> : null}
+      </div>
     </div>
   );
 }
@@ -72,29 +144,37 @@ export default function AgentPage() {
 function RunsTab({ agentId }: { agentId: string }) {
   const { data: runs, isLoading } = useRuns(agentId);
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (isLoading) return <ListSkeleton rows={3} />;
   if (!runs || runs.length === 0) {
-    return <p className="text-sm text-muted-foreground">No runs yet.</p>;
+    return (
+      <EmptyState
+        icon={FileText}
+        title="No runs yet"
+        description="Send this agent a message from the Chat tab and its execution will appear here."
+      />
+    );
   }
 
   return (
-    <div className="space-y-2">
-      {runs.map((run) => (
+    <div className="space-y-2.5">
+      {runs.map((run, index) => (
         <Link
           key={run.id}
           href={`/runs/${run.id}`}
-          className="block rounded-md border px-4 py-3 transition-colors hover:bg-accent"
+          className="animate-in-up block rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:-translate-y-px hover:border-border-strong hover:shadow-elevated"
+          style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
         >
-          <div className="flex items-center justify-between">
-            <p className="truncate text-sm font-medium">{run.input || '(no input)'}</p>
-            <span className="ml-3 shrink-0 rounded bg-muted px-2 py-1 text-xs">{run.status}</span>
+          <div className="flex items-start justify-between gap-3">
+            <p className="min-w-0 flex-1 truncate text-sm font-medium">
+              {run.input || <span className="text-muted-foreground">(no input)</span>}
+            </p>
+            <StatusBadge status={run.status} className="shrink-0" />
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {run.iterations} iteration{run.iterations === 1 ? '' : 's'} ·{' '}
-            {run.totalTokens.toLocaleString()} tokens · est. $
-            {Number(run.estimatedCostUsd).toFixed(6)}
+          <p className="tabular mt-1.5 text-xs text-muted-foreground">
+            {run.iterations} step{run.iterations === 1 ? '' : 's'} ·{' '}
+            {run.totalTokens.toLocaleString()} tokens · ${Number(run.estimatedCostUsd).toFixed(6)}
           </p>
-          {run.error ? <p className="mt-1 text-xs text-destructive">{run.error}</p> : null}
+          {run.error ? <p className="mt-1.5 text-xs text-destructive">{run.error}</p> : null}
         </Link>
       ))}
     </div>
@@ -128,14 +208,7 @@ function SettingsTab({
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    updateAgent.mutate({
-      name,
-      systemPrompt,
-      model,
-      temperature,
-      maxIterations,
-      canDelegate,
-    });
+    updateAgent.mutate({ name, systemPrompt, model, temperature, maxIterations, canDelegate });
   };
 
   return (
@@ -144,40 +217,36 @@ function SettingsTab({
         <CardTitle>Configuration</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={save} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
-          </div>
+        <form onSubmit={save} className="space-y-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="name">Name</Label>
+              <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
+            </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="model">Model</Label>
-            <select
-              id="model"
-              value={model}
-              onChange={(event) => setModel(event.target.value)}
-              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              {catalog?.models.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.label}
-                </option>
-              ))}
-            </select>
+            <div className="space-y-2">
+              <Label htmlFor="model">Model</Label>
+              <Select id="model" value={model} onChange={(event) => setModel(event.target.value)}>
+                {catalog?.models.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="prompt">System prompt</Label>
-            <textarea
+            <Textarea
               id="prompt"
-              rows={6}
+              rows={7}
               value={systemPrompt}
               onChange={(event) => setSystemPrompt(event.target.value)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="temperature">Temperature</Label>
               <Input
@@ -189,6 +258,7 @@ function SettingsTab({
                 value={temperature}
                 onChange={(event) => setTemperature(Number(event.target.value))}
               />
+              <FieldHint>0 is deterministic, 2 is unpredictable.</FieldHint>
             </div>
             <div className="space-y-2">
               <Label htmlFor="iterations">Max loop iterations</Label>
@@ -200,29 +270,58 @@ function SettingsTab({
                 value={maxIterations}
                 onChange={(event) => setMaxIterations(Number(event.target.value))}
               />
+              <FieldHint>The run stops here even if the agent is not finished.</FieldHint>
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm">
+          <label
+            className={cn(
+              'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
+              canDelegate
+                ? 'border-primary-muted bg-primary-subtle'
+                : 'border-border bg-card hover:border-border-strong',
+            )}
+          >
+            <span
+              className={cn(
+                'mt-0.5 grid size-[18px] shrink-0 place-items-center rounded border transition-colors',
+                canDelegate
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border-strong bg-card',
+              )}
+            >
+              {canDelegate ? <Check className="size-3" strokeWidth={3} aria-hidden /> : null}
+            </span>
             <input
               type="checkbox"
+              className="sr-only"
               checked={canDelegate}
               onChange={(event) => setCanDelegate(event.target.checked)}
             />
-            Can delegate to other agents
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">Can delegate to other agents</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                Gives this agent a <code className="font-mono">delegate</code> tool over every other
+                agent in the workspace. It combines their results into its own answer.
+              </span>
+            </span>
           </label>
-          <p className="-mt-2 text-xs text-muted-foreground">
-            Gives this agent a <code>delegate</code> tool over every other agent in the
-            workspace. It combines their results into its own answer.
-          </p>
-
-          <Button type="submit" disabled={updateAgent.isPending}>
-            {updateAgent.isPending ? 'Saving…' : 'Save'}
-          </Button>
 
           {updateAgent.isError ? (
-            <p className="text-sm text-destructive">{(updateAgent.error as Error).message}</p>
+            <FieldError>{(updateAgent.error as Error).message}</FieldError>
           ) : null}
+
+          <div className="flex items-center gap-3">
+            <Button type="submit" loading={updateAgent.isPending}>
+              Save changes
+            </Button>
+            {updateAgent.isSuccess && !updateAgent.isPending ? (
+              <span className="flex items-center gap-1.5 text-xs font-medium text-success">
+                <Check className="size-3.5" aria-hidden />
+                Saved
+              </span>
+            ) : null}
+          </div>
         </form>
       </CardContent>
     </Card>

@@ -6,26 +6,24 @@
  * Upload a document and it is extracted, chunked, embedded and stored in
  * pgvector. Agents reach it through the `knowledge_search` tool.
  */
+import { Database, FileText, Trash2, UploadCloud } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader, Stat } from '@/components/ui/page-header';
+import { EmptyState, ErrorState, ListSkeleton } from '@/components/ui/states';
 import {
   useDeleteDocument,
   useDocuments,
   useKnowledgeStats,
   useUploadDocument,
 } from '@/lib/knowledge';
+import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 const ACCEPTED = '.pdf,.docx,.txt,.md,.markdown,.csv';
-
-const STATUS_STYLES: Record<string, string> = {
-  ready: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-  failed: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
-  processing: 'bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200',
-  pending: 'bg-muted text-muted-foreground',
-};
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -48,21 +46,32 @@ export default function KnowledgePage() {
   };
 
   if (!workspaceId) {
-    return <p className="text-sm text-muted-foreground">Select a workspace first.</p>;
+    return (
+      <div className="mx-auto max-w-4xl">
+        <EmptyState
+          icon={Database}
+          title="Select a workspace first"
+          description="Knowledge is indexed per workspace, and never crosses between them."
+        />
+      </div>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Knowledge</h1>
-        <p className="text-sm text-muted-foreground">
-          {stats
-            ? `${stats.ready} of ${stats.documents} document${
-                stats.documents === 1 ? '' : 's'
-              } indexed · ${stats.chunks.toLocaleString()} chunks · ${stats.memories} memories`
-            : 'Documents your agents can search.'}
-        </p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader
+        eyebrow="Build"
+        title="Knowledge"
+        description="Documents your agents can search. Each one is extracted, chunked and embedded into pgvector on upload."
+      />
+
+      {stats ? (
+        <div className="grid grid-cols-3 gap-3">
+          <Stat label="Documents" value={stats.documents} hint={`${stats.ready} indexed`} />
+          <Stat label="Chunks" value={stats.chunks.toLocaleString()} hint="searchable passages" />
+          <Stat label="Memories" value={stats.memories} hint="learned from runs" />
+        </div>
+      ) : null}
 
       <Card>
         <CardHeader>
@@ -81,13 +90,35 @@ export default function KnowledgePage() {
               setDragging(false);
               send(event.dataTransfer.files[0]);
             }}
-            className={`flex flex-col items-center gap-3 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors ${
-              dragging ? 'border-primary bg-accent' : 'border-input'
-            }`}
+            className={cn(
+              'flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 py-12 text-center transition-all duration-200 ease-out',
+              dragging
+                ? 'scale-[1.01] border-primary bg-primary-subtle'
+                : 'border-border bg-surface/60 hover:border-border-strong',
+            )}
           >
-            <p className="text-sm text-muted-foreground">
-              {upload.isPending ? 'Extracting, chunking and embedding…' : 'Drop a file here'}
-            </p>
+            <span
+              className={cn(
+                'grid size-12 place-items-center rounded-xl border bg-card shadow-subtle transition-all duration-200 ease-out',
+                dragging ? 'border-primary/30 text-primary' : 'border-border text-muted-foreground',
+                upload.isPending && 'animate-pulse',
+              )}
+            >
+              <UploadCloud className="size-5" aria-hidden />
+            </span>
+
+            <div>
+              <p className="text-sm font-medium">
+                {upload.isPending
+                  ? 'Extracting, chunking and embedding…'
+                  : dragging
+                    ? 'Drop to upload'
+                    : 'Drop a file here'}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                or choose one from your computer
+              </p>
+            </div>
 
             <input
               ref={inputRef}
@@ -103,67 +134,80 @@ export default function KnowledgePage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={upload.isPending}
+              loading={upload.isPending}
               onClick={() => inputRef.current?.click()}
             >
               Choose a file
             </Button>
           </div>
 
-          {upload.isError ? (
-            <p className="mt-3 text-sm text-destructive">{(upload.error as Error).message}</p>
-          ) : null}
+          {upload.isError ? <ErrorState error={upload.error} className="mt-3" /> : null}
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Documents</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
-          ) : !documents || documents.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Nothing uploaded yet. Agents with the <code>knowledge_search</code> tool will search
-              whatever you add here.
-            </p>
-          ) : (
-            documents.map((document) => (
-              <div
-                key={document.id}
-                className="flex items-start justify-between gap-3 rounded-md border px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-medium">{document.title}</p>
-                    <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
-                        STATUS_STYLES[document.status] ?? 'bg-muted'
-                      }`}
-                    >
-                      {document.status}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {document.sourceType} · {formatBytes(document.byteSize)}
-                    {document.status === 'ready'
-                      ? ` · ${document.chunkCount} chunk${document.chunkCount === 1 ? '' : 's'}`
-                      : ''}
-                  </p>
-                  {document.error ? (
-                    <p className="mt-1 text-xs text-destructive">{document.error}</p>
-                  ) : null}
+      {isLoading ? (
+        <ListSkeleton rows={3} />
+      ) : !documents || documents.length === 0 ? (
+        <EmptyState
+          icon={FileText}
+          title="Nothing uploaded yet"
+          description={
+            <>
+              Agents with the <code className="font-mono text-foreground">knowledge_search</code>{' '}
+              tool will search whatever you add here.
+            </>
+          }
+        />
+      ) : (
+        <ul className="space-y-2.5">
+          {documents.map((document, index) => (
+            <li
+              key={document.id}
+              className="animate-in-up flex items-start gap-3.5 rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:border-border-strong hover:shadow-elevated"
+              style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+            >
+              <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                <FileText className="size-4" aria-hidden />
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="truncate text-sm font-medium">{document.title}</p>
+                  <StatusBadge status={document.status} size="sm" />
                 </div>
-
-                <Button variant="ghost" size="sm" onClick={() => remove.mutate(document.id)}>
-                  Delete
-                </Button>
+                <p className="tabular mt-0.5 text-xs text-muted-foreground">
+                  {document.sourceType}
+                  <span className="mx-1.5 text-muted-foreground/40" aria-hidden>
+                    ·
+                  </span>
+                  {formatBytes(document.byteSize)}
+                  {document.status === 'ready' ? (
+                    <>
+                      <span className="mx-1.5 text-muted-foreground/40" aria-hidden>
+                        ·
+                      </span>
+                      {document.chunkCount} chunk{document.chunkCount === 1 ? '' : 's'}
+                    </>
+                  ) : null}
+                </p>
+                {document.error ? (
+                  <p className="mt-1.5 text-xs text-destructive">{document.error}</p>
+                ) : null}
               </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Delete ${document.title}`}
+                className="shrink-0 hover:bg-destructive-subtle hover:text-destructive"
+                onClick={() => remove.mutate(document.id)}
+              >
+                <Trash2 />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

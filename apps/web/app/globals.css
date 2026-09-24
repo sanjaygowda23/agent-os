@@ -2,53 +2,341 @@
 @tailwind components;
 @tailwind utilities;
 
+/**
+ * Design tokens.
+ *
+ * agent-os is an operations console: people arrive to find out what an
+ * autonomous agent did, what it cost, and whether to let it continue. The
+ * palette is built for long reading sessions over dense, live-updating data —
+ * a cool near-neutral ground so that the only saturated colour on screen is
+ * carrying meaning (running, done, failed, waiting on you).
+ *
+ * Token names are unchanged from the original shadcn set so existing markup
+ * keeps working; the values, and the additions below them, are new.
+ */
+
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
+    /* Ground and ink */
+    --background: 240 24% 99%;
+    --foreground: 224 44% 11%;
+
+    /* Surfaces, in ascending elevation */
+    --surface: 240 20% 97%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --primary: 222 47% 11%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 222 47% 11%;
-    --radius: 0.5rem;
+    --card-foreground: 224 44% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 44% 11%;
+
+    /* Brand: a cool indigo. Technical, not corporate-blue. */
+    --primary: 247 62% 56%;
+    --primary-foreground: 250 100% 99%;
+    --primary-subtle: 247 90% 97%;
+    --primary-muted: 247 45% 90%;
+
+    --secondary: 240 20% 96%;
+    --secondary-foreground: 224 40% 20%;
+
+    --muted: 240 20% 96%;
+    --muted-foreground: 232 12% 46%;
+
+    --accent: 240 22% 95%;
+    --accent-foreground: 224 44% 14%;
+
+    /* Run states. Each has a subtle fill for badges and a solid for icons. */
+    --success: 156 62% 34%;
+    --success-foreground: 150 80% 98%;
+    --success-subtle: 152 65% 95%;
+
+    --warning: 32 84% 42%;
+    --warning-foreground: 40 90% 98%;
+    --warning-subtle: 40 90% 94%;
+
+    --destructive: 0 68% 48%;
+    --destructive-foreground: 0 90% 99%;
+    --destructive-subtle: 0 80% 96%;
+
+    --info: 214 80% 48%;
+    --info-foreground: 210 90% 99%;
+    --info-subtle: 212 90% 96%;
+
+    /* Lines */
+    --border: 240 18% 91%;
+    --border-strong: 240 16% 84%;
+    --input: 240 18% 89%;
+    --ring: 247 62% 56%;
+
+    --radius: 0.625rem;
+
+    /* Chrome glass: sidebar, header, overlays. Never dense data rows. */
+    --glass: 0 0% 100% / 0.72;
+    --glass-border: 240 20% 100% / 0.6;
+
+    /* Ambient field behind auth and empty states. */
+    --aurora-1: 247 80% 72%;
+    --aurora-2: 199 85% 70%;
+    --aurora-3: 280 70% 76%;
   }
 
   .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
-    --card: 222 47% 13%;
-    --card-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 217 33% 18%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 33% 18%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 217 33% 18%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217 33% 20%;
-    --input: 217 33% 20%;
-    --ring: 213 27% 84%;
+    --background: 232 28% 8%;
+    --foreground: 220 30% 96%;
+
+    --surface: 232 25% 10%;
+    --card: 232 24% 12%;
+    --card-foreground: 220 30% 96%;
+    --popover: 232 26% 13%;
+    --popover-foreground: 220 30% 96%;
+
+    --primary: 247 82% 70%;
+    --primary-foreground: 240 40% 10%;
+    --primary-subtle: 247 40% 18%;
+    --primary-muted: 247 35% 26%;
+
+    --secondary: 232 20% 17%;
+    --secondary-foreground: 220 30% 94%;
+
+    --muted: 232 20% 17%;
+    --muted-foreground: 226 14% 64%;
+
+    --accent: 232 20% 19%;
+    --accent-foreground: 220 30% 96%;
+
+    --success: 156 58% 52%;
+    --success-foreground: 155 60% 8%;
+    --success-subtle: 158 40% 16%;
+
+    --warning: 36 86% 62%;
+    --warning-foreground: 36 70% 10%;
+    --warning-subtle: 36 45% 18%;
+
+    --destructive: 0 72% 62%;
+    --destructive-foreground: 0 60% 10%;
+    --destructive-subtle: 0 45% 20%;
+
+    --info: 210 90% 66%;
+    --info-foreground: 212 70% 10%;
+    --info-subtle: 212 50% 20%;
+
+    --border: 232 18% 20%;
+    --border-strong: 232 16% 28%;
+    --input: 232 18% 22%;
+    --ring: 247 82% 70%;
+
+    --glass: 232 26% 12% / 0.72;
+    --glass-border: 240 30% 60% / 0.14;
+
+    --aurora-1: 247 70% 46%;
+    --aurora-2: 199 75% 40%;
+    --aurora-3: 280 60% 46%;
   }
 
   * {
     @apply border-border;
   }
 
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-feature-settings:
+      'cv02' 1,
+      'cv03' 1,
+      'cv04' 1,
+      'ss01' 1;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Numbers in tables and metrics must not jitter as they tick up. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A visible, branded focus ring everywhere, not just where we remembered. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring/70 ring-offset-2 ring-offset-background;
+  }
+
+  ::selection {
+    background-color: hsl(var(--primary) / 0.22);
+  }
+
+  /* Scrollbars, so long timelines don't get a chunky OS bar down the middle. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border-strong)) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border-strong));
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.5);
+  }
+}
+
+@layer components {
+  /**
+   * Frosted chrome. Used on the sidebar, the header and overlays — surfaces
+   * that float over content. Deliberately not used on cards in a list: a
+   * translucent row over another row is where glassmorphism stops being
+   * elegant and starts costing you legibility.
+   */
+  .glass {
+    background-color: hsl(var(--glass));
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+  }
+
+  /**
+   * A card with real depth: a hairline top highlight over layered shadow, so
+   * it reads as lifted rather than outlined. The highlight is what sells it.
+   */
+  .surface-raised {
+    @apply rounded-xl border bg-card shadow-elevated;
+    position: relative;
+  }
+
+  .surface-raised::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding-top: 1px;
+    background: linear-gradient(to bottom, hsl(0 0% 100% / 0.6), transparent 40%);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .dark .surface-raised::before {
+    background: linear-gradient(to bottom, hsl(0 0% 100% / 0.08), transparent 40%);
+  }
+
+  /**
+   * Slow-drifting colour field. Sits behind the auth screens and the empty
+   * dashboard — the only places with room for atmosphere. Three blurred
+   * radials rather than an image, so it costs nothing to download and adapts
+   * to the theme.
+   */
+  .aurora {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .aurora::before,
+  .aurora::after {
+    content: '';
+    position: absolute;
+    width: 42rem;
+    height: 42rem;
+    border-radius: 9999px;
+    filter: blur(96px);
+    opacity: 0.5;
+    will-change: transform;
+  }
+
+  .aurora::before {
+    top: -14rem;
+    left: -10rem;
+    background: radial-gradient(circle, hsl(var(--aurora-1) / 0.55), transparent 68%);
+    animation: drift-a 22s ease-in-out infinite alternate;
+  }
+
+  .aurora::after {
+    bottom: -18rem;
+    right: -12rem;
+    background: radial-gradient(circle, hsl(var(--aurora-2) / 0.45), transparent 68%);
+    animation: drift-b 26s ease-in-out infinite alternate;
+  }
+
+  /* Faint grid, so the atmosphere still reads as an engineering tool. */
+  .grid-field {
+    background-image:
+      linear-gradient(hsl(var(--border) / 0.7) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / 0.7) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+  }
+
+  /* A live run is the one thing on screen that should move on its own. */
+  .pulse-dot {
+    position: relative;
+  }
+
+  .pulse-dot::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 9999px;
+    background-color: currentColor;
+    opacity: 0.45;
+    animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  /* Rows and cards entering a list. Staggered by the caller. */
+  .animate-in-up {
+    animation: in-up 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes drift-a {
+  to {
+    transform: translate3d(6rem, 4rem, 0) scale(1.15);
+  }
+}
+
+@keyframes drift-b {
+  to {
+    transform: translate3d(-5rem, -3rem, 0) scale(1.1);
+  }
+}
+
+@keyframes ping {
+  75%,
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+@keyframes in-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/**
+ * Respect the OS setting. Everything above is decoration; none of it carries
+ * information that is lost when it stops moving.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

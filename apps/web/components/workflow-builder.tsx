@@ -33,7 +33,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import '@xyflow/react/dist/style.css';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
@@ -45,37 +45,37 @@ const NODE_META: Record<
     label: 'Agent',
     icon: Bot,
     hint: 'Runs an agent and passes on its answer.',
-    accent: 'border-blue-400',
+    accent: 'border-info/30 bg-info-subtle text-info',
   },
   tool: {
     label: 'Tool',
     icon: Wrench,
     hint: 'Calls one tool directly, with no model involved.',
-    accent: 'border-slate-400',
+    accent: 'border-border-strong bg-muted text-muted-foreground',
   },
   condition: {
     label: 'Condition',
     icon: GitBranch,
     hint: 'Tests the incoming output and picks a branch.',
-    accent: 'border-amber-400',
+    accent: 'border-warning/30 bg-warning-subtle text-warning',
   },
   parallel: {
     label: 'Parallel',
     icon: Split,
     hint: 'Runs its branches at the same time.',
-    accent: 'border-violet-400',
+    accent: 'border-primary/30 bg-primary-subtle text-primary',
   },
   approval: {
     label: 'Approval',
     icon: ShieldQuestion,
     hint: 'Pauses until a person approves.',
-    accent: 'border-orange-400',
+    accent: 'border-warning/35 bg-warning-subtle text-warning',
   },
   end: {
     label: 'End',
     icon: Flag,
     hint: 'Stops here; its input is the result.',
-    accent: 'border-emerald-400',
+    accent: 'border-success/30 bg-success-subtle text-success',
   },
 };
 
@@ -99,22 +99,29 @@ function WorkflowNodeCard({ data, type, selected }: NodeProps) {
   return (
     <div
       className={cn(
-        'min-w-[180px] rounded-md border-2 bg-background px-3 py-2 shadow-sm',
+        'min-w-[186px] rounded-xl border bg-card px-3 py-2.5 shadow-elevated',
+        'transition-all duration-150 ease-out hover:-translate-y-px hover:shadow-floating',
         meta.accent,
-        selected && 'ring-2 ring-primary',
+        selected && 'ring-2 ring-ring ring-offset-2 ring-offset-background',
       )}
     >
       {/* Every node can receive input, including the entry ones — a node with
           no incoming edge is simply where execution starts. */}
-      <Handle type="target" position={Position.Top} className="!bg-muted-foreground" />
+      <Handle
+        type="target"
+        position={Position.Top}
+        className="!size-2 !border-2 !border-card !bg-muted-foreground"
+      />
 
       <div className="flex items-center gap-2">
-        <Icon className="h-4 w-4 shrink-0" />
-        <span className="truncate text-xs font-medium">
+        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-card/80 shadow-subtle">
+          <Icon className="size-3.5" aria-hidden />
+        </span>
+        <span className="truncate text-xs font-semibold text-foreground">
           {(data.label as string) || meta.label}
         </span>
       </div>
-      <p className="mt-1 truncate text-[10px] text-muted-foreground">{summary}</p>
+      <p className="mt-1.5 truncate text-[10px] leading-relaxed text-foreground/60">{summary}</p>
 
       {/* A condition has two labelled outputs; everything except end has one. */}
       {nodeType === 'condition' ? (
@@ -124,7 +131,7 @@ function WorkflowNodeCard({ data, type, selected }: NodeProps) {
             type="source"
             position={Position.Bottom}
             style={{ left: '30%' }}
-            className="!bg-emerald-500"
+            className="!bg-success"
           />
           <Handle
             id="false"
@@ -135,7 +142,11 @@ function WorkflowNodeCard({ data, type, selected }: NodeProps) {
           />
         </>
       ) : nodeType !== 'end' ? (
-        <Handle type="source" position={Position.Bottom} className="!bg-muted-foreground" />
+        <Handle
+          type="source"
+          position={Position.Bottom}
+          className="!size-2 !border-2 !border-card !bg-muted-foreground"
+        />
       ) : null}
     </div>
   );
@@ -181,7 +192,8 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
         source: edge.source,
         target: edge.target,
         sourceHandle: edge.sourceHandle ?? undefined,
-        label: edge.sourceHandle === 'false' ? 'no' : edge.sourceHandle === 'true' ? 'yes' : undefined,
+        label:
+          edge.sourceHandle === 'false' ? 'no' : edge.sourceHandle === 'true' ? 'yes' : undefined,
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -339,14 +351,13 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
               <>
                 <div className="space-y-2">
                   <Label htmlFor="node-agent">Agent</Label>
-                  <select
+                  <Select
                     id="node-agent"
                     value={(active.data.agentId as string) ?? ''}
                     onChange={(event) => {
                       const agent = agents.find((entry) => entry.id === event.target.value);
                       update(active.id, { agentId: event.target.value, agentName: agent?.name });
                     }}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
                     <option value="">Choose an agent…</option>
                     {agents.map((agent) => (
@@ -354,18 +365,17 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
                         {agent.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="node-prompt">Instruction</Label>
-                  <textarea
+                  <Textarea
                     id="node-prompt"
                     rows={4}
                     value={(active.data.prompt as string) ?? ''}
                     onChange={(event) => update(active.id, { prompt: event.target.value })}
                     placeholder="What should this agent do with the input?"
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                   />
                 </div>
               </>
@@ -375,11 +385,10 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
               <>
                 <div className="space-y-2">
                   <Label htmlFor="node-tool">Tool</Label>
-                  <select
+                  <Select
                     id="node-tool"
                     value={(active.data.toolName as string) ?? ''}
                     onChange={(event) => update(active.id, { toolName: event.target.value })}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
                     <option value="">Choose a tool…</option>
                     {tools
@@ -389,7 +398,7 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
                           {tool.name}
                         </option>
                       ))}
-                  </select>
+                  </Select>
                   <p className="text-xs text-muted-foreground">
                     Approval-gated tools are not listed — put an approval node before the tool
                     instead, so the pause is visible in the graph.
@@ -398,7 +407,7 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
 
                 <div className="space-y-2">
                   <Label htmlFor="node-args">Arguments (JSON)</Label>
-                  <textarea
+                  <Textarea
                     id="node-args"
                     rows={4}
                     value={JSON.stringify(active.data.toolArguments ?? {}, null, 2)}
@@ -426,8 +435,8 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
                 />
                 <p className="text-xs text-muted-foreground">
                   <code>contains:</code>, <code>not-contains:</code>, <code>equals:</code>,{' '}
-                  <code>matches:</code>, <code>empty</code>, <code>not-empty</code> — tested
-                  against the incoming output.
+                  <code>matches:</code>, <code>empty</code>, <code>not-empty</code> — tested against
+                  the incoming output.
                 </p>
               </div>
             ) : null}
@@ -435,13 +444,12 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
             {activeType === 'approval' ? (
               <div className="space-y-2">
                 <Label htmlFor="node-reason">What is being approved?</Label>
-                <textarea
+                <Textarea
                   id="node-reason"
                   rows={3}
                   value={(active.data.reason as string) ?? ''}
                   onChange={(event) => update(active.id, { reason: event.target.value })}
                   placeholder="Generating and sending the final report."
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 />
               </div>
             ) : null}

@@ -1,9 +1,11 @@
 'use client';
 
+import { LogOut, Menu, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { Sidebar } from '@/components/sidebar';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSwitcher } from '@/components/workspace-switcher';
 import { signOut, useSession } from '@/lib/auth-client';
@@ -13,6 +15,7 @@ import { useWorkspaceStore } from '@/stores/workspace-store';
 export default function AppLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { data: session, isPending } = useSession();
+  const [navOpen, setNavOpen] = useState(false);
 
   const { data: workspaces } = useWorkspaces();
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
@@ -46,32 +49,78 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   if (isPending || !session) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-        Loading…
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden">
+        <div className="aurora opacity-50" aria-hidden />
+        <div className="relative flex items-center gap-3 text-sm text-muted-foreground">
+          <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden />
+          Signing you in…
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen">
-      <Sidebar />
+    <div className="flex h-screen overflow-hidden bg-surface">
+      {/* Desktop rail. Below lg it becomes the drawer below. */}
+      <div className="hidden lg:flex">
+        <Sidebar />
+      </div>
+
+      {/* Mobile drawer. Rendered only when open so it cannot trap focus. */}
+      {navOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            aria-label="Close navigation"
+            onClick={() => setNavOpen(false)}
+            className="absolute inset-0 animate-fade-in bg-foreground/25 backdrop-blur-sm"
+          />
+          <div className="absolute inset-y-0 left-0 animate-slide-down shadow-floating">
+            <Sidebar onNavigate={() => setNavOpen(false)} />
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b px-6">
-          <WorkspaceSwitcher />
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-muted-foreground">{session.user.email}</span>
+        <header className="glass sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <Button
-              variant="outline"
-              size="sm"
+              variant="ghost"
+              size="icon-sm"
+              className="lg:hidden"
+              onClick={() => setNavOpen((value) => !value)}
+              aria-label={navOpen ? 'Close navigation' : 'Open navigation'}
+            >
+              {navOpen ? <X /> : <Menu />}
+            </Button>
+            <WorkspaceSwitcher />
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <ThemeToggle />
+            <span
+              className="hidden max-w-[16rem] truncate px-2 text-sm text-muted-foreground sm:inline"
+              title={session.user.email}
+            >
+              {session.user.email}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Sign out"
+              title="Sign out"
               onClick={() => {
                 void signOut().then(() => router.replace('/sign-in'));
               }}
             >
-              Sign out
+              <LogOut />
             </Button>
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto p-6">{children}</main>
+
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <div className="px-4 py-7 sm:px-6 lg:px-8">{children}</div>
+        </main>
       </div>
     </div>
   );
