@@ -27,6 +27,9 @@ export interface ModelInfo {
   supportsTools: boolean;
 }
 
+/** Statuses a run can still move out of. */
+const ACTIVE_RUN_STATUSES = new Set(['queued', 'running', 'awaiting_approval']);
+
 export const agentKeys = {
   all: (ws: string | null) => ['agents', ws] as const,
   detail: (ws: string | null, id: string) => ['agents', ws, id] as const,
@@ -158,6 +161,23 @@ export function useRuns(agentId?: string) {
   return useQuery({
     queryKey: agentKeys.runs(workspaceId, agentId),
     enabled: Boolean(workspaceId),
+    /**
+     * Runs execute in the worker, so this list goes stale on its own: a run
+     * started from a chat never appears, and one showing "Running" never
+     * turns into "Completed", until the page is reloaded by hand.
+     *
+     * Two speeds rather than on/off. Stopping when nothing is active looks
+     * like the efficient choice and is wrong — a run can be started from
+     * another tab, a schedule or the API at any moment, so a list that had
+     * nothing in flight would never notice one arriving. Idle polling is
+     * therefore slow rather than absent, and `refetchIntervalInBackground`
+     * stays off so a tab left open overnight costs nothing.
+     */
+    refetchInterval: (query) => {
+      const rows = query.state.data?.runs;
+      const active = rows?.some((run) => ACTIVE_RUN_STATUSES.has(run.status)) ?? false;
+      return active ? 3_000 : 15_000;
+    },
     queryFn: () => apiFetch<{ runs: Run[] }>(`/api/runs${query}`, { workspaceId }),
     select: (data) => data.runs,
   });
@@ -169,8 +189,7 @@ export function useRunEvents(runId: string | null) {
   return useQuery({
     queryKey: agentKeys.runEvents(workspaceId, runId ?? ''),
     enabled: Boolean(workspaceId && runId),
-    queryFn: () =>
-      apiFetch<{ events: RunEvent[] }>(`/api/runs/${runId}/events`, { workspaceId }),
+    queryFn: () => apiFetch<{ events: RunEvent[] }>(`/api/runs/${runId}/events`, { workspaceId }),
     select: (data) => data.events,
   });
 }

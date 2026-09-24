@@ -192,6 +192,7 @@ function SettingsTab({
     model: string;
     temperature: number;
     maxIterations: number;
+    maxTokens: number | null;
     role: AgentRole;
     canDelegate: boolean;
   };
@@ -204,11 +205,20 @@ function SettingsTab({
   const [model, setModel] = useState(agent.model);
   const [temperature, setTemperature] = useState(agent.temperature);
   const [maxIterations, setMaxIterations] = useState(agent.maxIterations);
+  const [maxTokens, setMaxTokens] = useState(agent.maxTokens?.toString() ?? '');
   const [canDelegate, setCanDelegate] = useState(agent.canDelegate);
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    updateAgent.mutate({ name, systemPrompt, model, temperature, maxIterations, canDelegate });
+    updateAgent.mutate({
+      name,
+      systemPrompt,
+      model,
+      temperature,
+      maxIterations,
+      maxTokens: maxTokens.trim() ? Number(maxTokens) : null,
+      canDelegate,
+    });
   };
 
   return (
@@ -271,6 +281,22 @@ function SettingsTab({
                 onChange={(event) => setMaxIterations(Number(event.target.value))}
               />
               <FieldHint>The run stops here even if the agent is not finished.</FieldHint>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="max-tokens">Max reply length</Label>
+              <Input
+                id="max-tokens"
+                type="number"
+                min={1}
+                max={200000}
+                value={maxTokens}
+                onChange={(event) => setMaxTokens(event.target.value)}
+                placeholder="Model default"
+              />
+              <FieldHint>
+                Tokens per reply. Blank uses the model&rsquo;s catalogue default.
+              </FieldHint>
             </div>
           </div>
 

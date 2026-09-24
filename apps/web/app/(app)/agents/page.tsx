@@ -47,6 +47,7 @@ export default function AgentsPage() {
   const [systemPrompt, setSystemPrompt] = useState('');
   const [model, setModel] = useState('');
   const [role, setRole] = useState<AgentRole>('custom');
+  const [maxTokens, setMaxTokens] = useState('');
 
   const selectedModel = model || catalog?.defaultModel || '';
 
@@ -61,7 +62,9 @@ export default function AgentsPage() {
         systemPrompt: systemPrompt.trim(),
         model: selectedModel,
         temperature: 0.7,
-        maxTokens: null,
+        // Blank means "use the model's catalogue default", which is what
+        // the runtime applies when this is null.
+        maxTokens: maxTokens.trim() ? Number(maxTokens) : null,
         maxIterations: 10,
         role,
         // Section 6: only a supervisor delegates.
@@ -72,6 +75,7 @@ export default function AgentsPage() {
         onSuccess: ({ agent }) => {
           setName('');
           setSystemPrompt('');
+          setMaxTokens('');
           setComposing(false);
           toast.success(`${agent.name} created`, 'Assign it tools from its Tools tab.');
         },
@@ -146,6 +150,24 @@ export default function AgentsPage() {
                       </option>
                     ))}
                   </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="agent-max-tokens">Max reply length</Label>
+                  <Input
+                    id="agent-max-tokens"
+                    type="number"
+                    min={1}
+                    max={200000}
+                    value={maxTokens}
+                    onChange={(event) => setMaxTokens(event.target.value)}
+                    placeholder="Model default"
+                    aria-describedby="agent-max-tokens-hint"
+                  />
+                  <FieldHint id="agent-max-tokens-hint">
+                    Tokens per reply. Leave blank to use the model&rsquo;s default — some gateways
+                    reserve credit for the whole output window and refuse the call without one.
+                  </FieldHint>
                 </div>
               </div>
 
