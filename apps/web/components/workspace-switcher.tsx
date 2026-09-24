@@ -1,7 +1,10 @@
 'use client';
 
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { Check, ChevronsUpDown, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
 
 import { Skeleton } from '@/components/ui/states';
 import { cn } from '@/lib/utils';
@@ -44,8 +47,20 @@ export function WorkspaceSwitcher() {
 
   if (isLoading) return <Skeleton className="h-9 w-52" />;
 
+  /**
+   * With no workspaces this used to render the words "No workspace" and
+   * nothing else — a dead end, because the create page is not in the sidebar.
+   * A new account could not get past it.
+   */
   if (!workspaces || workspaces.length === 0) {
-    return <span className="text-sm text-muted-foreground">No workspace</span>;
+    return (
+      <Button size="sm" asChild>
+        <Link href="/workspaces">
+          <Plus />
+          Create a workspace
+        </Link>
+      </Button>
+    );
   }
 
   const active = workspaces.find((workspace) => workspace.id === activeWorkspaceId);
@@ -117,6 +132,19 @@ export function WorkspaceSwitcher() {
               </button>
             );
           })}
+
+          <div className="mt-1 border-t border-border pt-1">
+            <Link
+              href="/workspaces"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <span className="grid size-[22px] shrink-0 place-items-center rounded-md border border-dashed border-border-strong">
+                <Plus className="size-3" aria-hidden />
+              </span>
+              New workspace
+            </Link>
+          </div>
         </div>
       ) : null}
     </div>

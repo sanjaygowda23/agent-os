@@ -89,7 +89,15 @@ export default function AgentsPage() {
         <EmptyState
           icon={Bot}
           title="Select a workspace first"
-          description="Agents belong to a workspace. Pick one from the switcher above."
+          description="Agents belong to a workspace. Pick one from the switcher above, or create your first."
+          action={
+            <Button asChild>
+              <Link href="/workspaces">
+                <Plus />
+                Create a workspace
+              </Link>
+            </Button>
+          }
         />
       </div>
     );

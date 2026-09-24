@@ -6,7 +6,8 @@
  * Upload a document and it is extracted, chunked, embedded and stored in
  * pgvector. Agents reach it through the `knowledge_search` tool.
  */
-import { Database, FileText, Trash2, UploadCloud } from 'lucide-react';
+import { Database, FileText, Plus, Trash2, UploadCloud } from 'lucide-react';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 
 import { StatusBadge } from '@/components/ui/badge';
@@ -71,6 +72,14 @@ export default function KnowledgePage() {
           icon={Database}
           title="Select a workspace first"
           description="Knowledge is indexed per workspace, and never crosses between them."
+          action={
+            <Button asChild>
+              <Link href="/workspaces">
+                <Plus />
+                Create a workspace
+              </Link>
+            </Button>
+          }
         />
       </div>
     );

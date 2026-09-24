@@ -25,6 +25,7 @@ import {
   MessagesSquare,
   Plug,
   Settings,
+  SquareStack,
   Wrench,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -77,6 +78,10 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Workspace',
     items: [
       { label: 'Files', href: '/files', icon: FolderOpen },
+      // Not one of the ten Section 12 destinations, but the app is unusable
+      // without a route to it: a new account has no workspace, and every
+      // other page refuses to do anything until one exists.
+      { label: 'Workspaces', href: '/workspaces', icon: SquareStack },
       { label: 'Settings', href: '/settings', icon: Settings },
     ],
   },

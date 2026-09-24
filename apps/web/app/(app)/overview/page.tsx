@@ -56,6 +56,14 @@ export default function OverviewPage() {
           icon={Activity}
           title="Select a workspace first"
           description="Everything here is scoped to one workspace."
+          action={
+            <Button asChild>
+              <Link href="/workspaces">
+                <Plus />
+                Create a workspace
+              </Link>
+            </Button>
+          }
         />
       </div>
     );
