@@ -11,6 +11,7 @@ import { ArrowLeft, Ban, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
+import { Markdown } from '@/components/markdown';
 import { RunTimeline } from '@/components/run-timeline';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -132,7 +133,7 @@ export default function RunDetailPage() {
             <CardTitle>Result</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed">{run.output}</p>
+            <Markdown content={run.output} />
           </CardContent>
         </Card>
       ) : null}

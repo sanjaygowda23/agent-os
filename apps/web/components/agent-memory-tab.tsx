@@ -16,6 +16,7 @@ import { Brain, History, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { ListSkeleton } from '@/components/ui/states';
+import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDeleteMemory, useMemories } from '@/lib/knowledge';
@@ -130,7 +131,7 @@ function MemoryCard({ memory, onForget }: { memory: Memory; onForget: () => void
             </span>
           </div>
 
-          <p className="mt-2 whitespace-pre-wrap text-sm">{memory.content}</p>
+          <Markdown content={memory.content} className="mt-2" />
 
           {/* Importance decides what wins when several memories are close. */}
           <div className="mt-2 flex items-center gap-2">

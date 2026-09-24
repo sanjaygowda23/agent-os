@@ -15,6 +15,7 @@ import { ArrowUp, Bot, Sparkles, Square, User } from 'lucide-react';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 
 import { ApprovalQueue } from '@/components/approval-queue';
+import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { agentKeys, useCancelRun, useConversation } from '@/lib/agents';
@@ -343,7 +344,12 @@ function Bubble({ role, children }: { role: string; children: ReactNode }) {
         <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
           {isUser ? 'You' : 'Assistant'}
         </p>
-        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{children}</p>
+        {isUser ? (
+          // The user's own text is not Markdown; render it exactly as typed.
+          <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{children}</p>
+        ) : (
+          <Markdown content={String(children ?? '')} className="mt-1" />
+        )}
       </div>
     </div>
   );
