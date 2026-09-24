@@ -2,6 +2,7 @@ import { Github } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Wordmark } from '@/components/wordmark';
 
@@ -73,6 +74,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Button variant="ghost" size="icon-sm" asChild>
               <a href={REPO} target="_blank" rel="noreferrer" aria-label="Source on GitHub">
                 <Github />

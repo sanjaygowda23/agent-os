@@ -2,7 +2,7 @@
 
 import { LogOut, Menu, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { CommandPalette } from '@/components/command-palette';
 import { Sidebar } from '@/components/sidebar';
@@ -19,11 +19,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const { data: session, isPending } = useSession();
   const [navOpen, setNavOpen] = useState(false);
 
+  /**
+   * Set while a deliberate sign-out is in flight.
+   *
+   * The guard below sends anyone without a session to /sign-in, which is right
+   * for someone who typed an app URL while logged out — but during a sign-out
+   * the session drops before the navigation lands, so the guard would race the
+   * click and win, bouncing the user to the login form they just left.
+   */
+  const signingOut = useRef(false);
+
   const { data: workspaces } = useWorkspaces();
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const setActiveWorkspace = useWorkspaceStore((state) => state.setActiveWorkspace);
 
   useEffect(() => {
+    if (signingOut.current) return;
     if (!isPending && !session) router.replace('/sign-in');
   }, [isPending, session, router]);
 
@@ -114,7 +125,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               aria-label="Sign out"
               title="Sign out"
               onClick={() => {
-                void signOut().then(() => router.replace('/sign-in'));
+                signingOut.current = true;
+                void signOut().then(() => router.replace('/'));
               }}
             >
               <LogOut />
