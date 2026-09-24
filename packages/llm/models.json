@@ -1,0 +1,72 @@
+{
+  "$comment": "Single source of truth for the model catalog. Read by packages/llm (TypeScript) and by services/agent-runtime/catalog.py (Python) so token/cost accounting cannot drift between them. `provider` selects which gateway serves the model - see LLM_PROVIDERS in the runtime config. Prices are USD per 1,000,000 tokens and change often, so treat them as estimates; Section 3 Phase 1 asks for 'estimated cost tracking'. A price of 0 means either genuinely free or not yet priced here, and cost tracking will report 0 for that model. `maxOutputTokens` caps a single reply when the agent sets no limit of its own, which Section 13 wants: some gateways reserve credit for the model's full output window up front and refuse the call.",
+  "defaultModel": "openai/gpt-4o-mini",
+  "models": [
+    {
+      "id": "openai/gpt-4o-mini",
+      "maxOutputTokens": 16384,
+      "provider": "openrouter",
+      "label": "GPT-4o mini (OpenRouter)",
+      "contextWindow": 128000,
+      "supportsTools": true,
+      "supportsStreaming": true,
+      "promptUsdPerMillion": 0.15,
+      "completionUsdPerMillion": 0.6
+    },
+    {
+      "id": "anthropic/claude-haiku-4.5",
+      "maxOutputTokens": 4096,
+      "provider": "openrouter",
+      "label": "Claude Haiku 4.5 (OpenRouter)",
+      "contextWindow": 200000,
+      "supportsTools": true,
+      "supportsStreaming": true,
+      "promptUsdPerMillion": 1.0,
+      "completionUsdPerMillion": 5.0
+    },
+    {
+      "id": "nvidia/nemotron-3-super-120b-a12b:free",
+      "maxOutputTokens": 8192,
+      "provider": "openrouter",
+      "label": "Nemotron 3 Super 120B (OpenRouter, free)",
+      "contextWindow": 262144,
+      "supportsTools": true,
+      "supportsStreaming": true,
+      "promptUsdPerMillion": 0.0,
+      "completionUsdPerMillion": 0.0
+    },
+    {
+      "id": "openai/gpt-oss-120b",
+      "maxOutputTokens": 8192,
+      "provider": "groq",
+      "label": "GPT-OSS 120B (Groq)",
+      "contextWindow": 131072,
+      "supportsTools": true,
+      "supportsStreaming": true,
+      "promptUsdPerMillion": 0.15,
+      "completionUsdPerMillion": 0.75
+    },
+    {
+      "id": "qwen/qwen3.8-27b",
+      "maxOutputTokens": 8192,
+      "provider": "groq",
+      "label": "Qwen3.8 27B (Groq)",
+      "contextWindow": 131072,
+      "supportsTools": true,
+      "supportsStreaming": true,
+      "promptUsdPerMillion": 0.0,
+      "completionUsdPerMillion": 0.0
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "maxOutputTokens": 8192,
+      "provider": "google",
+      "label": "Gemini 3.6 Flash (Google)",
+      "contextWindow": 1000000,
+      "supportsTools": true,
+      "supportsStreaming": true,
+      "promptUsdPerMillion": 0.0,
+      "completionUsdPerMillion": 0.0
+    }
+  ]
+}

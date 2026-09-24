@@ -1,0 +1,27 @@
+{
+  "name": "@agent-os/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@agent-os/api": "workspace:*",
+    "@agent-os/config": "workspace:*",
+    "@agent-os/database": "workspace:*",
+    "@agent-os/tool-sdk": "workspace:*",
+    "@agent-os/types": "workspace:*",
+    "bullmq": "^5.25.0",
+    "drizzle-orm": "^0.36.0",
+    "ioredis": "^5.4.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.3"
+  }
+}

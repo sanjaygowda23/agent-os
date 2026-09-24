@@ -1,0 +1,471 @@
+"""Tests for the OpenAI-compatible provider (roadmap Section 8).
+
+The loop tests use a scripted provider, which skips the wire format entirely.
+These cover the part that actually parses it: SSE framing, tool-call fragments
+split across chunks, usage reporting, error handling, and which gateway a
+given model is routed to.
+"""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from config import Settings
+from llm_provider import CompletionResult, ContentDelta, LLMError, OpenAICompatibleProvider
+from schemas import AgentConfig, Message, ToolCall, ToolDefinition
+
+
+def settings() -> Settings:
+    return Settings(openrouter_api_key="test-key", llm_base_url="https://example.test/v1")
+
+
+def agent() -> AgentConfig:
+    return AgentConfig(id="a", name="A", model="openai/gpt-4o-mini")
+
+
+def sse(chunks: list[dict]) -> str:
+    body = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks)
+    return body + "data: [DONE]\n\n"
+
+
+def provider_for(body: str, status: int = 200) -> OpenAICompatibleProvider:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, text=body, headers={"content-type": "text/event-stream"})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return OpenAICompatibleProvider(settings(), client=client)
+
+
+async def drain(provider: OpenAICompatibleProvider, tools: list[ToolDefinition] | None = None):
+    items = []
+    async for item in provider.stream_chat(
+        agent=agent(),
+        messages=[Message(role="user", content="hello")],
+        tools=tools or [],
+    ):
+        items.append(item)
+    return items
+
+
+# ---------------------------------------------------------------------------
+# Content streaming
+# ---------------------------------------------------------------------------
+
+
+async def test_streams_content_and_reports_usage():
+    body = sse(
+        [
+            {"choices": [{"delta": {"content": "Hello"}}]},
+            {"choices": [{"delta": {"content": " world"}}]},
+            {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+            {"choices": [], "usage": {"prompt_tokens": 12, "completion_tokens": 3}},
+        ]
+    )
+
+    items = await drain(provider_for(body))
+    deltas = [item for item in items if isinstance(item, ContentDelta)]
+    final = items[-1]
+
+    assert [delta.text for delta in deltas] == ["Hello", " world"]
+    assert isinstance(final, CompletionResult)
+    assert final.content == "Hello world"
+    assert final.prompt_tokens == 12
+    assert final.completion_tokens == 3
+    assert final.usage_estimated is False
+    assert final.finish_reason == "stop"
+
+
+async def test_falls_back_to_estimated_usage():
+    body = sse([{"choices": [{"delta": {"content": "hi"}, "finish_reason": "stop"}]}])
+
+    final = (await drain(provider_for(body)))[-1]
+
+    assert final.usage_estimated is True
+    assert final.prompt_tokens > 0
+    assert final.completion_tokens > 0
+
+
+async def test_ignores_unparseable_frames():
+    body = "data: not json\n\n" + sse([{"choices": [{"delta": {"content": "ok"}}]}])
+
+    final = (await drain(provider_for(body)))[-1]
+
+    assert final.content == "ok"
+
+
+# ---------------------------------------------------------------------------
+# Tool calls - reassembled from fragments
+# ---------------------------------------------------------------------------
+
+
+async def test_reassembles_tool_call_split_across_chunks():
+    body = sse(
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "index": 0,
+                                    "id": "call_abc",
+                                    "function": {"name": "search", "arguments": ""},
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            {
+                "choices": [
+                    {"delta": {"tool_calls": [{"index": 0, "function": {"arguments": '{"q":'}}]}}
+                ]
+            },
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [{"index": 0, "function": {"arguments": '"agents"}'}}]
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ]
+            },
+        ]
+    )
+
+    final = (await drain(provider_for(body)))[-1]
+
+    assert len(final.tool_calls) == 1
+    call = final.tool_calls[0]
+    assert call.id == "call_abc"
+    assert call.name == "search"
+    assert call.arguments == {"q": "agents"}
+
+
+async def test_handles_parallel_tool_calls():
+    body = sse(
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "index": 0,
+                                    "id": "c0",
+                                    "function": {"name": "alpha", "arguments": "{}"},
+                                },
+                                {
+                                    "index": 1,
+                                    "id": "c1",
+                                    "function": {"name": "beta", "arguments": '{"n":2}'},
+                                },
+                            ]
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ]
+            }
+        ]
+    )
+
+    final = (await drain(provider_for(body)))[-1]
+
+    assert [call.name for call in final.tool_calls] == ["alpha", "beta"]
+    assert final.tool_calls[1].arguments == {"n": 2}
+
+
+async def test_malformed_arguments_do_not_crash_the_stream():
+    body = sse(
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "index": 0,
+                                    "id": "c0",
+                                    "function": {"name": "x", "arguments": "{oops"},
+                                }
+                            ]
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ]
+            }
+        ]
+    )
+
+    final = (await drain(provider_for(body)))[-1]
+
+    # Surfaced to the loop, which reports it to the model as a tool error.
+    assert final.tool_calls[0].arguments == {"__malformed_arguments__": "{oops"}
+
+
+# ---------------------------------------------------------------------------
+# Request shape and failures
+# ---------------------------------------------------------------------------
+
+
+async def test_sends_tools_in_the_section_4_shape():
+    captured: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        return httpx.Response(200, text=sse([{"choices": [{"delta": {"content": "ok"}}]}]))
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = OpenAICompatibleProvider(settings(), client=client)
+
+    tool = ToolDefinition(
+        name="search",
+        description="Search the web",
+        input_schema={"type": "object", "properties": {"q": {"type": "string"}}},
+    )
+    await drain(provider, tools=[tool])
+
+    assert captured["model"] == "openai/gpt-4o-mini"
+    assert captured["stream"] is True
+    assert captured["tool_choice"] == "auto"
+
+    function = captured["tools"][0]["function"]
+    assert function["name"] == "search"
+    assert function["description"] == "Search the web"
+    assert function["parameters"]["properties"]["q"]["type"] == "string"
+
+
+async def test_omits_tools_when_there_are_none():
+    captured: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        return httpx.Response(200, text=sse([{"choices": [{"delta": {"content": "ok"}}]}]))
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    await drain(OpenAICompatibleProvider(settings(), client=client))
+
+    assert "tools" not in captured
+
+
+async def test_tool_result_messages_use_the_tool_role():
+    captured: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        return httpx.Response(200, text=sse([{"choices": [{"delta": {"content": "ok"}}]}]))
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = OpenAICompatibleProvider(settings(), client=client)
+
+    messages = [
+        Message(role="user", content="find it"),
+        Message(role="tool", content='{"found":true}', tool_call_id="c0", name="search"),
+    ]
+    async for _ in provider.stream_chat(agent=agent(), messages=messages, tools=[]):
+        pass
+
+    tool_message = captured["messages"][-1]
+    assert tool_message["role"] == "tool"
+    assert tool_message["tool_call_id"] == "c0"
+
+
+async def test_http_error_becomes_llm_error():
+    provider = provider_for('{"error":"rate limited"}', status=429)
+
+    with pytest.raises(LLMError) as caught:
+        await drain(provider)
+
+    assert "429" in str(caught.value)
+
+
+async def test_missing_api_key_is_rejected_before_the_request():
+    provider = OpenAICompatibleProvider(Settings(openrouter_api_key=""))
+
+    with pytest.raises(LLMError) as caught:
+        await drain(provider)
+
+    assert "openrouter" in str(caught.value)
+
+
+# --- Per-model gateway routing (Section 8: "model flexibility") -------------
+
+
+def routing_probe() -> tuple[OpenAICompatibleProvider, list[httpx.Request]]:
+    """A provider whose transport records the request instead of sending it."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, text=sse([]), headers={"content-type": "text/event-stream"})
+
+    configured = Settings(
+        openrouter_api_key="router-key",
+        llm_base_url="https://router.test/v1",
+        groq_api_key="groq-key",
+        groq_base_url="https://groq.test/v1",
+        google_api_key="google-key",
+        google_base_url="https://google.test/v1",
+    )
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return OpenAICompatibleProvider(configured, client=client), seen
+
+
+async def call_with_model(model: str) -> httpx.Request:
+    provider, seen = routing_probe()
+
+    async for _ in provider.stream_chat(
+        agent=AgentConfig(id="a", name="A", model=model),
+        messages=[Message(role="user", content="hello")],
+        tools=[],
+    ):
+        pass
+
+    assert len(seen) == 1
+    return seen[0]
+
+
+@pytest.mark.parametrize(
+    ("model", "host", "key"),
+    [
+        ("openai/gpt-4o-mini", "router.test", "router-key"),
+        ("openai/gpt-oss-120b", "groq.test", "groq-key"),
+        ("gemini-3.6-flash", "google.test", "google-key"),
+    ],
+)
+async def test_model_selects_its_gateway(model: str, host: str, key: str):
+    request = await call_with_model(model)
+
+    assert request.url.host == host
+    assert request.url.path.endswith("/chat/completions")
+    assert request.headers["authorization"] == f"Bearer {key}"
+
+
+async def test_unlisted_model_falls_back_to_the_default_gateway():
+    """An unknown model must not crash mid-run; the API validates the catalog."""
+    request = await call_with_model("some/model-not-in-the-catalog")
+
+    assert request.url.host == "router.test"
+
+
+# --- Output cap (Section 13: keeping a run cheap) ---------------------------
+
+
+async def payload_for(agent_config: AgentConfig) -> dict:
+    provider, seen = routing_probe()
+
+    async for _ in provider.stream_chat(
+        agent=agent_config, messages=[Message(role="user", content="hi")], tools=[]
+    ):
+        pass
+
+    return json.loads(seen[0].content)
+
+
+async def test_catalog_caps_the_reply_when_the_agent_sets_no_limit():
+    """Some gateways reserve credit for the whole output window up front."""
+    payload = await payload_for(AgentConfig(id="a", name="A", model="openai/gpt-4o-mini"))
+
+    assert payload["max_tokens"] == 16384
+
+
+async def test_the_agents_own_limit_wins():
+    payload = await payload_for(
+        AgentConfig(id="a", name="A", model="openai/gpt-4o-mini", max_tokens=99)
+    )
+
+    assert payload["max_tokens"] == 99
+
+
+async def test_an_uncapped_unlisted_model_sends_no_limit():
+    payload = await payload_for(AgentConfig(id="a", name="A", model="some/unlisted"))
+
+    assert "max_tokens" not in payload
+
+
+# --- Gateway-specific tool-call data ----------------------------------------
+
+
+def tool_call_chunk(extra: dict | None = None) -> dict:
+    fragment = {
+        "index": 0,
+        "id": "call_1",
+        "type": "function",
+        "function": {"name": "calculator", "arguments": '{"expression":"12 * 9"}'},
+    }
+    if extra:
+        fragment["extra_content"] = extra
+    return {"choices": [{"delta": {"tool_calls": [fragment]}, "finish_reason": "tool_calls"}]}
+
+
+SIGNATURE = {"google": {"thought_signature": "opaque-blob"}}
+
+
+async def test_extra_content_on_a_tool_call_is_kept():
+    """Google rejects the follow-up turn if its signature is not handed back."""
+    items = await drain(provider_for(sse([tool_call_chunk(SIGNATURE)])))
+
+    call = items[-1].tool_calls[0]
+    assert call.extra_content == SIGNATURE
+
+
+async def test_a_tool_call_without_extra_content_carries_none():
+    items = await drain(provider_for(sse([tool_call_chunk()])))
+
+    assert items[-1].tool_calls[0].extra_content is None
+
+
+async def test_extra_content_is_sent_back_on_the_next_turn():
+    provider, seen = routing_probe()
+
+    async for _ in provider.stream_chat(
+        agent=AgentConfig(id="a", name="A", model="gemini-3.6-flash"),
+        messages=[
+            Message(role="user", content="12 * 9?"),
+            Message(
+                role="assistant",
+                tool_calls=[
+                    ToolCall(
+                        id="call_1",
+                        name="calculator",
+                        arguments={"expression": "12 * 9"},
+                        extra_content=SIGNATURE,
+                    )
+                ],
+            ),
+            Message(role="tool", content="108", tool_call_id="call_1"),
+        ],
+        tools=[],
+    ):
+        pass
+
+    assistant = json.loads(seen[0].content)["messages"][1]
+    assert assistant["tool_calls"][0]["extra_content"] == SIGNATURE
+
+
+async def test_no_extra_content_key_when_the_gateway_gave_none():
+    """OpenAI and Groq reject unknown fields on a tool call."""
+    provider, seen = routing_probe()
+
+    async for _ in provider.stream_chat(
+        agent=AgentConfig(id="a", name="A", model="openai/gpt-4o-mini"),
+        messages=[
+            Message(role="user", content="12 * 9?"),
+            Message(
+                role="assistant",
+                tool_calls=[
+                    ToolCall(id="call_1", name="calculator", arguments={"expression": "12 * 9"})
+                ],
+            ),
+            Message(role="tool", content="108", tool_call_id="call_1"),
+        ],
+        tools=[],
+    ):
+        pass
+
+    assistant = json.loads(seen[0].content)["messages"][1]
+    assert "extra_content" not in assistant["tool_calls"][0]

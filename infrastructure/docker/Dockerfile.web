@@ -1,0 +1,23 @@
+# apps/web - Next.js application (roadmap Section 8)
+FROM node:20-slim AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable
+WORKDIR /repo
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/
+COPY packages/config/package.json packages/config/
+COPY packages/types/package.json packages/types/
+RUN pnpm install --frozen-lockfile=false
+
+FROM base AS runner
+COPY --from=deps /repo/node_modules ./node_modules
+COPY --from=deps /repo/apps/web/node_modules ./apps/web/node_modules
+COPY tsconfig.base.json ./
+COPY packages ./packages
+COPY apps/web ./apps/web
+WORKDIR /repo/apps/web
+EXPOSE 3000
+CMD ["pnpm", "dev"]

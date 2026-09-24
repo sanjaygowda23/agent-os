@@ -1,0 +1,188 @@
+'use client';
+
+/**
+ * React Query hooks for agents, conversations and runs
+ * (roadmap Section 8: React Query for server state).
+ */
+import type {
+  Agent,
+  AgentTool,
+  Conversation,
+  CreateAgentInput,
+  Message,
+  Run,
+  RunEvent,
+  UpdateAgentInput,
+  UpsertAgentToolInput,
+} from '@agent-os/types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { apiFetch } from './api';
+import { useWorkspaceStore } from '@/stores/workspace-store';
+
+export interface ModelInfo {
+  id: string;
+  label: string;
+  contextWindow: number;
+  supportsTools: boolean;
+}
+
+export const agentKeys = {
+  all: (ws: string | null) => ['agents', ws] as const,
+  detail: (ws: string | null, id: string) => ['agents', ws, id] as const,
+  models: (ws: string | null) => ['models', ws] as const,
+  conversations: (ws: string | null, agentId?: string) =>
+    ['conversations', ws, agentId ?? 'all'] as const,
+  conversation: (ws: string | null, id: string) => ['conversation', ws, id] as const,
+  runs: (ws: string | null, agentId?: string) => ['runs', ws, agentId ?? 'all'] as const,
+  runEvents: (ws: string | null, runId: string) => ['run-events', ws, runId] as const,
+};
+
+function useWorkspaceId(): string | null {
+  return useWorkspaceStore((state) => state.activeWorkspaceId);
+}
+
+export function useModels() {
+  const workspaceId = useWorkspaceId();
+
+  return useQuery({
+    queryKey: agentKeys.models(workspaceId),
+    enabled: Boolean(workspaceId),
+    staleTime: Infinity,
+    queryFn: () =>
+      apiFetch<{ defaultModel: string; models: ModelInfo[] }>('/api/models', { workspaceId }),
+  });
+}
+
+export function useAgents() {
+  const workspaceId = useWorkspaceId();
+
+  return useQuery({
+    queryKey: agentKeys.all(workspaceId),
+    enabled: Boolean(workspaceId),
+    queryFn: () => apiFetch<{ agents: Agent[] }>('/api/agents', { workspaceId }),
+    select: (data) => data.agents,
+  });
+}
+
+export function useAgent(agentId: string) {
+  const workspaceId = useWorkspaceId();
+
+  return useQuery({
+    queryKey: agentKeys.detail(workspaceId, agentId),
+    enabled: Boolean(workspaceId && agentId),
+    queryFn: () =>
+      apiFetch<{ agent: Agent; tools: AgentTool[] }>(`/api/agents/${agentId}`, { workspaceId }),
+  });
+}
+
+export function useCreateAgent() {
+  const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: CreateAgentInput) =>
+      apiFetch<{ agent: Agent }>('/api/agents', { method: 'POST', body: input, workspaceId }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: agentKeys.all(workspaceId) });
+    },
+  });
+}
+
+export function useUpdateAgent(agentId: string) {
+  const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: UpdateAgentInput) =>
+      apiFetch<{ agent: Agent }>(`/api/agents/${agentId}`, {
+        method: 'PATCH',
+        body: input,
+        workspaceId,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: agentKeys.detail(workspaceId, agentId) });
+      void queryClient.invalidateQueries({ queryKey: agentKeys.all(workspaceId) });
+    },
+  });
+}
+
+export function useUpsertAgentTool(agentId: string) {
+  const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: UpsertAgentToolInput) =>
+      apiFetch<{ tool: AgentTool }>(`/api/agents/${agentId}/tools`, {
+        method: 'PUT',
+        body: input,
+        workspaceId,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: agentKeys.detail(workspaceId, agentId) });
+    },
+  });
+}
+
+export function useConversations(agentId?: string) {
+  const workspaceId = useWorkspaceId();
+  const query = agentId ? `?agentId=${agentId}` : '';
+
+  return useQuery({
+    queryKey: agentKeys.conversations(workspaceId, agentId),
+    enabled: Boolean(workspaceId),
+    queryFn: () =>
+      apiFetch<{ conversations: Conversation[] }>(`/api/conversations${query}`, { workspaceId }),
+    select: (data) => data.conversations,
+  });
+}
+
+export function useConversation(conversationId: string | null) {
+  const workspaceId = useWorkspaceId();
+
+  return useQuery({
+    queryKey: agentKeys.conversation(workspaceId, conversationId ?? ''),
+    enabled: Boolean(workspaceId && conversationId),
+    queryFn: () =>
+      apiFetch<{ conversation: Conversation; messages: Message[] }>(
+        `/api/conversations/${conversationId}`,
+        { workspaceId },
+      ),
+  });
+}
+
+export function useRuns(agentId?: string) {
+  const workspaceId = useWorkspaceId();
+  const query = agentId ? `?agentId=${agentId}` : '';
+
+  return useQuery({
+    queryKey: agentKeys.runs(workspaceId, agentId),
+    enabled: Boolean(workspaceId),
+    queryFn: () => apiFetch<{ runs: Run[] }>(`/api/runs${query}`, { workspaceId }),
+    select: (data) => data.runs,
+  });
+}
+
+export function useRunEvents(runId: string | null) {
+  const workspaceId = useWorkspaceId();
+
+  return useQuery({
+    queryKey: agentKeys.runEvents(workspaceId, runId ?? ''),
+    enabled: Boolean(workspaceId && runId),
+    queryFn: () =>
+      apiFetch<{ events: RunEvent[] }>(`/api/runs/${runId}/events`, { workspaceId }),
+    select: (data) => data.events,
+  });
+}
+
+export function useCancelRun() {
+  const workspaceId = useWorkspaceId();
+
+  return useMutation({
+    mutationFn: (runId: string) =>
+      apiFetch<{ runId: string; cancelling: boolean }>(`/api/runs/${runId}/cancel`, {
+        method: 'POST',
+        workspaceId,
+      }),
+  });
+}

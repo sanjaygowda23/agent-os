@@ -1,0 +1,23 @@
+# services/agent-runtime - Python + FastAPI agent service (roadmap Section 8)
+FROM python:3.12-slim AS base
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /repo
+
+FROM base AS runner
+# The Docker CLI, so code_execute can start sibling containers through the
+# mounted host socket (Section 7). No daemon runs in this image.
+RUN apt-get update     && apt-get install -y --no-install-recommends docker.io ca-certificates     && rm -rf /var/lib/apt/lists/*
+
+COPY services/agent-runtime/pyproject.toml services/agent-runtime/
+RUN pip install --no-cache-dir \
+    "fastapi>=0.115.0" "uvicorn[standard]>=0.32.0" "httpx>=0.27.2" \
+    "pydantic>=2.9.0" "pydantic-settings>=2.6.0" "sse-starlette>=2.1.3"
+
+# The model catalog is shared with the TypeScript side; the runtime reads it
+# from packages/llm at its repo-relative path.
+COPY packages/llm/models.json packages/llm/models.json
+COPY services/agent-runtime services/agent-runtime
+
+WORKDIR /repo/services/agent-runtime
+EXPOSE 8000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

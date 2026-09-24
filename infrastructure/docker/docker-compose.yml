@@ -1,0 +1,184 @@
+# agent-os local development stack (roadmap Section 13: "Local execution - Docker")
+#
+# Step 1 (Foundation) runs: postgres + api + web.
+# redis is declared now because Section 8 fixes the queue as Redis + BullMQ;
+# nothing consumes it until Step 8 (Production-like features).
+
+name: agent-os
+
+services:
+  postgres:
+    # pgvector image so Step 4 (Memory/RAG, Section 10 `chunks`) needs no swap.
+    image: pgvector/pgvector:pg16
+    container_name: agent-os-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agentos
+      POSTGRES_PASSWORD: agentos
+      POSTGRES_DB: agentos
+    ports:
+      # Host port is configurable so a local PostgreSQL install does not
+      # collide with the container. The in-container port is always 5432.
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U agentos -d agentos']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: agent-os-redis
+    restart: unless-stopped
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  agent-runtime:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.runtime
+    container_name: agent-os-agent-runtime
+    restart: unless-stopped
+    environment:
+      # Section 8/13: a provider abstraction over several gateways. The model
+      # picks the gateway (packages/llm/models.json), so all three are passed.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://openrouter.ai/api/v1}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_BASE_URL: ${GROQ_BASE_URL:-https://api.groq.com/openai/v1}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GOOGLE_BASE_URL: ${GOOGLE_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      AGENT_RUNTIME_HOST: 0.0.0.0
+      AGENT_RUNTIME_PORT: '8000'
+      APP_URL: http://localhost:3000
+      # Section 3 Phase 2 tools.
+      SEARCH_PROVIDER: ${SEARCH_PROVIDER:-duckduckgo}
+      SEARCH_API_KEY: ${SEARCH_API_KEY:-}
+      TOOLS_DATA_DIR: /data/workspaces
+      # Section 3 Phase 4 embeddings. host.docker.internal reaches an Ollama
+      # running on the host rather than in the compose network.
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-openai_compatible}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-http://host.docker.internal:11434/v1}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      # Section 3 Phase 5: Playwright browser tools.
+      BROWSER_ENABLED: ${BROWSER_ENABLED:-true}
+      BROWSER_ALLOWED_DOMAINS: ${BROWSER_ALLOWED_DOMAINS:-}
+      BROWSER_BLOCKED_DOMAINS: ${BROWSER_BLOCKED_DOMAINS:-}
+      # Retrieval callbacks to the control plane (ADR 0010).
+      API_INTERNAL_URL: http://api:4000
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+    volumes:
+      # Per-workspace file sandbox (decisions/0007). A named volume rather
+      # than a host bind: the file tools must not be able to reach the repo.
+      - workspace-files:/data/workspaces
+      # Section 7 requires code execution in isolated Docker containers, so
+      # the runtime needs to launch siblings via the host daemon.
+      # NOTE: this grants the runtime host-level Docker control. See
+      # docs/decisions/0008-code-execution-isolation.md before deploying.
+      - /var/run/docker.sock:/var/run/docker.sock
+    # Chromium crashes on the default 64MB /dev/shm.
+    shm_size: '1gb'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    ports:
+      - '${AGENT_RUNTIME_PORT:-8000}:8000'
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.api
+    container_name: agent-os-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      agent-runtime:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      AGENT_RUNTIME_URL: http://agent-runtime:8000
+      DATABASE_URL: postgresql://agentos:agentos@postgres:5432/agentos
+      API_PORT: '4000'
+      API_HOST: 0.0.0.0
+      API_URL: http://localhost:4000
+      WEB_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-change-me-32-bytes}
+      BETTER_AUTH_URL: http://localhost:4000
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      REDIS_URL: redis://redis:6379
+      # The API reads artifacts back from the shared sandbox volume.
+      TOOLS_DATA_DIR: /data/workspaces
+    volumes:
+      - workspace-files:/data/workspaces
+    ports:
+      - '4000:4000'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.api
+    container_name: agent-os-worker
+    restart: unless-stopped
+    # Section 2's execution plane: consumes the BullMQ queue and drives runs
+    # against the agent runtime.
+    command: ['pnpm', '--filter', '@agent-os/worker', 'dev']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      agent-runtime:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://agentos:agentos@postgres:5432/agentos
+      REDIS_URL: redis://redis:6379
+      AGENT_RUNTIME_URL: http://agent-runtime:8000
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-change-me-32-bytes}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      TOOLS_DATA_DIR: /data/workspaces
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+    volumes:
+      - workspace-files:/data/workspaces
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+    container_name: agent-os-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports:
+      - '3000:3000'
+
+volumes:
+  postgres-data:
+  redis-data:
+  workspace-files:

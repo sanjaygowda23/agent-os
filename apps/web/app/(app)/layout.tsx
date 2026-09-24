@@ -1,0 +1,78 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
+
+import { Sidebar } from '@/components/sidebar';
+import { Button } from '@/components/ui/button';
+import { WorkspaceSwitcher } from '@/components/workspace-switcher';
+import { signOut, useSession } from '@/lib/auth-client';
+import { useWorkspaces } from '@/lib/workspaces';
+import { useWorkspaceStore } from '@/stores/workspace-store';
+
+export default function AppLayout({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const { data: session, isPending } = useSession();
+
+  const { data: workspaces } = useWorkspaces();
+  const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
+  const setActiveWorkspace = useWorkspaceStore((state) => state.setActiveWorkspace);
+
+  useEffect(() => {
+    if (!isPending && !session) router.replace('/sign-in');
+  }, [isPending, session, router]);
+
+  /**
+   * Make sure a workspace is selected, wherever the user landed.
+   *
+   * The selection lives in localStorage, so a fresh browser, a cleared one, or
+   * a direct link to an inner page arrives with nothing set — and every page
+   * is workspace-scoped, so they would all read "Select a workspace first"
+   * with no way to recover. It belongs here, in the layout that wraps every
+   * page, rather than on the one page a user might never visit.
+   *
+   * A stored id that is no longer in the list is also replaced: a workspace
+   * can be deleted, or access to it removed, and a stale id makes every
+   * request 404.
+   */
+  useEffect(() => {
+    if (!workspaces || workspaces.length === 0) return;
+
+    const stillValid = workspaces.some((workspace) => workspace.id === activeWorkspaceId);
+    if (stillValid) return;
+
+    setActiveWorkspace(workspaces[0]!.id);
+  }, [workspaces, activeWorkspaceId, setActiveWorkspace]);
+
+  if (isPending || !session) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
+        Loading…
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b px-6">
+          <WorkspaceSwitcher />
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">{session.user.email}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void signOut().then(() => router.replace('/sign-in'));
+              }}
+            >
+              Sign out
+            </Button>
+          </div>
+        </header>
+        <main className="min-h-0 flex-1 overflow-y-auto p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
