@@ -17,6 +17,14 @@
 
 @layer base {
   :root {
+    /*
+     * Native widgets — the <select> popup, autofill, scrollbars, date pickers
+     * — are drawn by the OS, not by us. Without this the browser falls back to
+     * the operating system's preference, so a machine set to dark renders an
+     * unreadable black dropdown list over our light page.
+     */
+    color-scheme: light;
+
     /* Ground and ink */
     --background: 240 24% 99%;
     --foreground: 224 44% 11%;
@@ -79,6 +87,8 @@
   }
 
   .dark {
+    color-scheme: dark;
+
     --background: 232 28% 8%;
     --foreground: 220 30% 96%;
 
@@ -147,6 +157,12 @@
       'cv04' 1,
       'ss01' 1;
     text-rendering: optimizeLegibility;
+  }
+
+  /* The popup list is a separate surface; it inherits none of our styling. */
+  option {
+    background-color: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
   }
 
   /* Numbers in tables and metrics must not jitter as they tick up. */
