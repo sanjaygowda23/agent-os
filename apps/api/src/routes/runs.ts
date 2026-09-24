@@ -202,7 +202,13 @@ const runRoutes: FastifyPluginAsync = async (app) => {
           .send({ error: { code: 'run_not_found', message: 'Run not found.' } });
       }
 
+      // Writing the head straight to the raw socket skips Fastify's reply
+      // lifecycle, and with it @fastify/cors's onSend hook - so the headers it
+      // already computed are carried over by hand. Without this the browser
+      // rejects the stream cross-origin and the live timeline never starts,
+      // while every non-streaming route looks fine.
       reply.raw.writeHead(200, {
+        ...(reply.getHeaders() as Record<string, string>),
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive',
