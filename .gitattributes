@@ -1,0 +1,19 @@
+# Normalise line endings in the repository, and let each checkout use whatever
+# its platform prefers. Without this, editing on Windows rewrites whole files
+# to CRLF and every diff looks like a full rewrite.
+* text=auto
+
+# Always LF: these are read by tools that care.
+*.sh    text eol=lf
+*.py    text eol=lf
+*.sql   text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+
+# Never touched.
+*.png   binary
+*.jpg   binary
+*.pdf   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
