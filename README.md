@@ -110,6 +110,8 @@ The API applies pending migrations on boot. To run them by hand:
 pnpm db:migrate
 ```
 
+Working on the code rather than just running it? [`docs/running-locally.md`](docs/running-locally.md) covers each service in its own terminal, with the failure modes worth knowing in advance.
+
 ### Running the apps outside Docker
 
 ```bash
@@ -162,6 +164,7 @@ docs/
 
 ## Documentation
 
+- [Running locally](docs/running-locally.md)
 - [Architecture](docs/architecture.md)
 - [Agent runtime](docs/agent-runtime.md)
 - [Security](docs/security.md)
