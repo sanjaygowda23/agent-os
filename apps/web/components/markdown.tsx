@@ -3,6 +3,7 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import { normaliseMath } from '@/lib/latex';
 import { cn } from '@/lib/utils';
 
 /**
@@ -21,6 +22,9 @@ import { cn } from '@/lib/utils';
  * because the defaults are set for articles and this is a dense console.
  */
 export function Markdown({ content, className }: { content: string; className?: string }) {
+  // Models answer numeric questions in LaTeX; see lib/latex.ts.
+  const text = normaliseMath(content);
+
   return (
     <div className={cn('text-sm leading-relaxed', className)}>
       <ReactMarkdown
@@ -113,7 +117,7 @@ export function Markdown({ content, className }: { content: string; className?: 
           ),
         }}
       >
-        {content}
+        {text}
       </ReactMarkdown>
     </div>
   );
