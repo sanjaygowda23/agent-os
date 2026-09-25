@@ -66,6 +66,38 @@ def _slug(name: str) -> str:
     return cleaned
 
 
+# The core PDF fonts are Latin-1 only, and models write typographic
+# punctuation constantly: non-breaking hyphens in "full-stack", en dashes in
+# "2020-2024", curly apostrophes. Encoding those with errors="replace" turned
+# a finished report into "Sanjay?Gowda?B?R" and "full?stack". Mapping them to
+# their ASCII equivalents keeps the text readable; the replace below stays as
+# a last resort for anything genuinely unrepresentable.
+_TRANSLITERATE = str.maketrans({
+    # Every dash collapses to a single hyphen. An em dash must NOT become
+    # "--": fpdf2's markdown reads that as an italics toggle and eats it.
+    "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-",
+    "―": "-", "−": "-",
+    "‘": "'", "’": "'", "‚": ",", "‛": "'",
+    "“": '"', "”": '"', "„": '"', "′": "'", "″": '"',
+    "…": "...", "•": "-", "·": "-", "●": "-", "▪": "-",
+    " ": " ", " ": " ", " ": " ", " ": " ", " ": " ",
+    "​": "", "﻿": "",
+    "×": "x", "÷": "/", "≈": "~", "≠": "!=",
+    "≤": "<=", "≥": ">=", "→": "->", "←": "<-",
+    "✓": "v", "✔": "v", "✗": "x", "✘": "x",
+    "€": "EUR", "£": "GBP", "™": "(TM)", "®": "(R)",
+    "©": "(C)", "′": "'",
+})
+
+# Three or more of the *same* character alone on a line is a horizontal rule.
+# The backreference matters: without it this also matches a mixed run such
+# as `-*_`, which is not a rule and is more likely to be real content.
+_RULE = re.compile(r"^\s*([-*_])\1{2,}\s*$")
+
+# `|---|:--:|` under a table header is layout, and prints as noise.
+_TABLE_SEPARATOR = re.compile(r"^\s*\|[\s:\-|]+\|\s*$")
+
+
 def render_pdf(title: str, body: str) -> bytes:
     """Render text to a PDF.
 
@@ -85,18 +117,28 @@ def render_pdf(title: str, body: str) -> bytes:
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
 
-    def write(text: str, height: float) -> None:
+    def write(text: str, height: float, markdown: bool = False) -> None:
         """Write one full-width block.
 
         The cursor is reset to the left margin first: fpdf2 leaves it at the
         right edge after a cell, and a zero-width `multi_cell` there has no
         room to render and raises.
+
+        `markdown=True` lets fpdf2 turn `**bold**` into actual bold rather
+        than printing the asterisks. Headings are already handled by the
+        caller, so they pass False and keep any asterisks literal.
         """
-        # Core PDF fonts are Latin-1 only. Unsupported characters are replaced
-        # rather than raising halfway through a finished report.
-        safe = text.encode("latin-1", "replace").decode("latin-1")
+        safe = text.translate(_TRANSLITERATE).encode("latin-1", "replace").decode("latin-1")
         pdf.set_x(pdf.l_margin)
-        pdf.multi_cell(0, height, safe)
+        pdf.multi_cell(0, height, safe, markdown=markdown)
+
+    def rule() -> None:
+        """A thematic break, drawn rather than spelled out in dashes."""
+        pdf.ln(2)
+        y = pdf.get_y()
+        pdf.set_draw_color(200, 200, 200)
+        pdf.line(pdf.l_margin, y, pdf.w - pdf.r_margin, y)
+        pdf.ln(3)
 
     pdf.set_font("Helvetica", "B", 16)
     write(title, 9)
@@ -118,10 +160,15 @@ def render_pdf(title: str, body: str) -> bytes:
             pdf.set_font("Helvetica", "B", 14)
             write(line[2:], 9)
             pdf.set_font("Helvetica", size=11)
+        elif _RULE.match(line):
+            rule()
+        elif _TABLE_SEPARATOR.match(line):
+            # The |---|---| under a table header carries no information.
+            continue
         elif not line.strip():
             pdf.ln(4)
         else:
-            write(line, 6)
+            write(line, 6, markdown=True)
 
     return bytes(pdf.output())
 
