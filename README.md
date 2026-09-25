@@ -2,7 +2,7 @@
 
 An AI agent workspace: create autonomous agents, connect tools and integrations, upload knowledge, run multi-step tasks, delegate to sub-agents, schedule automations, and inspect execution in real time.
 
-Built to the specification in `agentic_application_interview_roadmap-1.pdf` (*Agentic Application – Interview Project Roadmap*). That document is the single source of truth; section references throughout the codebase point back to it.
+Built to the specification in `agentic_application_interview_roadmap-1.pdf` (_Agentic Application – Interview Project Roadmap_). That document is the single source of truth; section references throughout the codebase point back to it.
 
 > **Core principle (Section 1):** the model decides, the runtime executes, tools interact with the outside world, memory provides context, policies control what is allowed, and workers handle long-running execution.
 
@@ -32,14 +32,14 @@ See [`docs/architecture.md`](docs/architecture.md) for the build status table, [
 
 ## Verification
 
-| Check | Status |
-|---|---|
-| `pnpm -r typecheck` (8 projects) | passes |
-| `next build` (18 routes) | passes |
-| `tsc -p tsconfig.build.json` (API) | passes |
-| API tests, against Postgres + a live runtime | 33 passing |
-| Agent runtime tests | 264 passing |
-| Migrations 0001–0008 on a clean database | apply cleanly; all 15 Section 10 tables |
+| Check                                        | Status                                  |
+| -------------------------------------------- | --------------------------------------- |
+| `pnpm -r typecheck` (8 projects)             | passes                                  |
+| `next build` (18 routes)                     | passes                                  |
+| `tsc -p tsconfig.build.json` (API)           | passes                                  |
+| API tests, against Postgres + a live runtime | 33 passing                              |
+| Agent runtime tests                          | 264 passing                             |
+| Migrations 0001–0008 on a clean database     | apply cleanly; all 15 Section 10 tables |
 
 The API's integration tests need a database and skip without one:
 
@@ -59,23 +59,23 @@ Every model in the catalog was checked live against its own gateway — OpenRout
 
 ## Stack (Section 8)
 
-| Layer | Technology |
-|---|---|
-| Frontend | Next.js + TypeScript |
-| UI | Tailwind CSS + shadcn/ui |
-| State/Data | React Query + Zustand |
-| Workflow UI | React Flow |
-| API | Node.js + Fastify |
-| Agent service | Python + FastAPI |
-| Database | PostgreSQL |
-| Vector search | pgvector |
-| Queue | Redis + BullMQ |
-| Browser | Playwright |
-| MCP | MCP SDK |
-| Object storage | Cloudflare R2 |
-| Auth | Better Auth |
-| Containers | Docker |
-| LLM gateway | OpenRouter / provider abstraction (also Groq and Google, chosen per model) |
+| Layer          | Technology                                                                 |
+| -------------- | -------------------------------------------------------------------------- |
+| Frontend       | Next.js + TypeScript                                                       |
+| UI             | Tailwind CSS + shadcn/ui                                                   |
+| State/Data     | React Query + Zustand                                                      |
+| Workflow UI    | React Flow                                                                 |
+| API            | Node.js + Fastify                                                          |
+| Agent service  | Python + FastAPI                                                           |
+| Database       | PostgreSQL                                                                 |
+| Vector search  | pgvector                                                                   |
+| Queue          | Redis + BullMQ                                                             |
+| Browser        | Playwright                                                                 |
+| MCP            | MCP SDK                                                                    |
+| Object storage | Cloudflare R2                                                              |
+| Auth           | Better Auth                                                                |
+| Containers     | Docker                                                                     |
+| LLM gateway    | OpenRouter / provider abstraction (also Groq and Google, chosen per model) |
 
 Every deployment target from Section 13 is selected through environment variables (`packages/config`), never hardcoded.
 

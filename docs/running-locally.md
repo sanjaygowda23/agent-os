@@ -3,7 +3,7 @@
 Day-to-day instructions for running the stack from source, with each service in
 its own terminal.
 
-The README's *Getting started* is the short path and runs everything in Docker.
+The README's _Getting started_ is the short path and runs everything in Docker.
 This is the longer one, for when you are actually working on the code: services
 reload on save, and each terminal shows only its own logs — which matters,
 because when a run misbehaves the worker terminal usually says why.
@@ -12,14 +12,14 @@ because when a run misbehaves the worker terminal usually says why.
 
 Five things. Four of them are yours; the fifth is Docker.
 
-| | What it does | Port |
-|---|---|---|
-| PostgreSQL | Everything is stored here, including the event timeline | 5432 |
-| Redis | The run queue | 6379 |
-| Agent runtime (Python) | The Section 5 execution loop, tools, browser, MCP | 8000 |
-| API (Fastify) | Control plane, auth, the SSE stream the UI reads | 4000 |
-| Worker | **Executes runs.** Without it every run sits at `queued` | — |
-| Web (Next.js) | The console and the public site | 3000 |
+|                        | What it does                                             | Port |
+| ---------------------- | -------------------------------------------------------- | ---- |
+| PostgreSQL             | Everything is stored here, including the event timeline  | 5432 |
+| Redis                  | The run queue                                            | 6379 |
+| Agent runtime (Python) | The Section 5 execution loop, tools, browser, MCP        | 8000 |
+| API (Fastify)          | Control plane, auth, the SSE stream the UI reads         | 4000 |
+| Worker                 | **Executes runs.** Without it every run sits at `queued` | —    |
+| Web (Next.js)          | The console and the public site                          | 3000 |
 
 The ports above are the defaults. Yours come from `.env` — check `POSTGRES_PORT`
 and `DATABASE_URL` if a connection is refused.
@@ -153,7 +153,7 @@ a package script.
 else.
 
 **Port collisions.** If something else already uses 5432 or 6379, set
-`POSTGRES_PORT` in `.env` *and* the port inside `DATABASE_URL` — both, or the
+`POSTGRES_PORT` in `.env` _and_ the port inside `DATABASE_URL` — both, or the
 app will point at the old one.
 
 **Never run `next build` while `next dev` is serving.** They share `.next`; the
@@ -193,12 +193,12 @@ Four of them also exercise the tool catalogue, so the agent runtime must be up.
 
 Point pgAdmin, DBeaver or `psql` at the container:
 
-| Field | Value |
-|---|---|
-| Host | `localhost` |
-| Port | `POSTGRES_PORT` from `.env` (5432 by default) |
-| Database | `agentos` |
-| User / password | `agentos` / `agentos` |
+| Field           | Value                                         |
+| --------------- | --------------------------------------------- |
+| Host            | `localhost`                                   |
+| Port            | `POSTGRES_PORT` from `.env` (5432 by default) |
+| Database        | `agentos`                                     |
+| User / password | `agentos` / `agentos`                         |
 
 Those credentials are the compose defaults and are fine locally. Change them
 before anything is reachable beyond your own machine.
