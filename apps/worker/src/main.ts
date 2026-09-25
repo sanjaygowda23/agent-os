@@ -40,8 +40,46 @@ const log = (message: string, context: Record<string, unknown> = {}): void => {
   console.log(JSON.stringify({ at: new Date().toISOString(), message, ...context }));
 };
 
+/** A run in one of these is finished; nothing should execute it again. */
+const TERMINAL_RUN_STATUSES = ['completed', 'failed', 'cancelled'] as const;
+
 async function handleRun(job: Job<RunJobData>): Promise<void> {
   const { runId, workspaceId } = job.data;
+
+  /**
+   * Skip a job whose run has already finished.
+   *
+   * `attempts: 1` says a run must never be executed twice — it calls models
+   * and tools that cost money and may act on the world. That covers retries,
+   * but not redelivery: if this process dies after the run completes and
+   * before BullMQ acks the job, the job is stalled, not failed, and the next
+   * worker to start picks it up again. Observed in practice after a restart.
+   *
+   * The run row is the authority on whether the work happened, so consult it
+   * rather than trusting the queue.
+   */
+  const [existing] = await getDatabase()
+    .select({ status: runs.status })
+    .from(runs)
+    .where(eq(runs.id, runId))
+    .limit(1);
+
+  if (!existing) {
+    log('run.skipped', { runId, workspaceId, jobId: job.id, reason: 'run no longer exists' });
+    return;
+  }
+
+  if ((TERMINAL_RUN_STATUSES as readonly string[]).includes(existing.status)) {
+    log('run.skipped', {
+      runId,
+      workspaceId,
+      jobId: job.id,
+      reason: 'already finished',
+      status: existing.status,
+    });
+    return;
+  }
+
   log('run.started', { runId, workspaceId, jobId: job.id });
 
   const started = Date.now();
