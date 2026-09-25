@@ -6,10 +6,20 @@
  * now in the background" or a cron expression. Execution is BullMQ's job —
  * this route owns the record and keeps the repeatable job in step with it.
  */
-import { and, agents, artifacts, desc, eq, getDatabase, tasks } from '@agent-os/database';
+import {
+  and,
+  agents,
+  artifacts,
+  desc,
+  eq,
+  getDatabase,
+  tasks,
+  workspaceMembers,
+} from '@agent-os/database';
 import { createTaskSchema, updateTaskSchema, type Task } from '@agent-os/types';
 import type { FastifyPluginAsync } from 'fastify';
 
+import { requireUser } from '../auth/middleware.js';
 import { requireRole, requireWorkspace } from '../plugins/workspace-scope.js';
 import {
   enqueueRun,
@@ -52,12 +62,7 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
     const [agent] = await db
       .select({ id: agents.id })
       .from(agents)
-      .where(
-        and(
-          eq(agents.id, parsed.data.agentId),
-          eq(agents.workspaceId, request.workspace!.id),
-        ),
-      )
+      .where(and(eq(agents.id, parsed.data.agentId), eq(agents.workspaceId, request.workspace!.id)))
       .limit(1);
 
     if (!agent) {
@@ -122,10 +127,7 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
         .update(tasks)
         .set({ ...parsed.data, updatedAt: new Date() })
         .where(
-          and(
-            eq(tasks.id, request.params.taskId),
-            eq(tasks.workspaceId, request.workspace!.id),
-          ),
+          and(eq(tasks.id, request.params.taskId), eq(tasks.workspaceId, request.workspace!.id)),
         )
         .returning();
 
@@ -160,10 +162,7 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
       await getDatabase()
         .delete(tasks)
         .where(
-          and(
-            eq(tasks.id, request.params.taskId),
-            eq(tasks.workspaceId, request.workspace!.id),
-          ),
+          and(eq(tasks.id, request.params.taskId), eq(tasks.workspaceId, request.workspace!.id)),
         );
 
       return reply.status(204).send();
@@ -181,10 +180,7 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
         .select()
         .from(tasks)
         .where(
-          and(
-            eq(tasks.id, request.params.taskId),
-            eq(tasks.workspaceId, request.workspace!.id),
-          ),
+          and(eq(tasks.id, request.params.taskId), eq(tasks.workspaceId, request.workspace!.id)),
         )
         .limit(1);
 
@@ -229,37 +225,62 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
     return { artifacts: rows };
   });
 
+  /**
+   * Download an artifact.
+   *
+   * The one workspace-owned route that does not take the `x-workspace-id`
+   * header, because it cannot: the browser reaches it by navigating — an
+   * anchor with `download`, or "save link as" — and a navigation sends
+   * cookies but cannot set a custom header. Requiring one made every
+   * download fail with `workspace_required`.
+   *
+   * The artifact id is a UUID that already identifies the row, so asking the
+   * client to name the workspace too was redundant. The tenant check is as
+   * strong as before: look the artifact up, then confirm the signed-in user
+   * belongs to the workspace that owns it. A non-member gets the same 404 as
+   * everywhere else, so the URL reveals nothing by existing.
+   */
   app.get<{ Params: { artifactId: string } }>(
     '/api/artifacts/:artifactId/download',
-    { preHandler: requireWorkspace },
+    { preHandler: requireUser },
     async (request, reply) => {
+      const notFound = {
+        error: { code: 'artifact_not_found', message: 'Artifact not found.' },
+      };
+
       const [artifact] = await getDatabase()
         .select()
         .from(artifacts)
+        .where(eq(artifacts.id, request.params.artifactId))
+        .limit(1);
+
+      if (!artifact) return reply.status(404).send(notFound);
+
+      const [membership] = await getDatabase()
+        .select({ id: workspaceMembers.id })
+        .from(workspaceMembers)
         .where(
           and(
-            eq(artifacts.id, request.params.artifactId),
-            eq(artifacts.workspaceId, request.workspace!.id),
+            eq(workspaceMembers.workspaceId, artifact.workspaceId),
+            eq(workspaceMembers.userId, request.user!.id),
           ),
         )
         .limit(1);
 
-      if (!artifact) {
-        return reply
-          .status(404)
-          .send({ error: { code: 'artifact_not_found', message: 'Artifact not found.' } });
-      }
+      if (!membership) return reply.status(404).send(notFound);
 
       const { readArtifact } = await import('../services/artifact-storage.js');
 
       try {
         const body = await readArtifact(artifact.workspaceId, artifact.storagePath);
 
-        return reply
-          .header('content-type', artifact.mimeType)
-          // The name is constrained at creation, so it is safe in a header.
-          .header('content-disposition', `attachment; filename="${artifact.name}"`)
-          .send(body);
+        return (
+          reply
+            .header('content-type', artifact.mimeType)
+            // The name is constrained at creation, so it is safe in a header.
+            .header('content-disposition', `attachment; filename="${artifact.name}"`)
+            .send(body)
+        );
       } catch (error) {
         request.log.error({ err: error }, 'artifact read failed');
         return reply.status(410).send({
