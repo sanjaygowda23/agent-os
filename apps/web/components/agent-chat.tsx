@@ -11,7 +11,7 @@
  */
 import type { Agent, RunEventData, RuntimeStreamEvent } from '@agent-os/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Bot, Sparkles, Square, User } from 'lucide-react';
+import { ArrowUp, Bot, MessageSquarePlus, Sparkles, Square, User } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ApprovalQueue } from '@/components/approval-queue';
@@ -43,6 +43,13 @@ export function AgentChat({ agent }: { agent: Agent }) {
    * send a second question and still be looking at the first one.
    */
   const [pending, setPending] = useState<string | null>(null);
+  /**
+   * Set when the user deliberately starts a blank chat.
+   *
+   * Without it the effect below would immediately re-adopt the conversation
+   * they just stepped away from, and "New chat" would appear to do nothing.
+   */
+  const [startedFresh, setStartedFresh] = useState(false);
   const [input, setInput] = useState('');
   const [streamed, setStreamed] = useState('');
   const [activity, setActivity] = useState<ActivityLine[]>([]);
@@ -75,11 +82,31 @@ export function AgentChat({ agent }: { agent: Agent }) {
    * The list is ordered by `updatedAt` descending.
    */
   useEffect(() => {
-    if (conversationId || !conversations?.length) return;
+    if (startedFresh || conversationId || !conversations?.length) return;
     const latest = conversations[0]!.id;
     conversationRef.current = latest;
     setConversationId(latest);
-  }, [conversations, conversationId]);
+  }, [conversations, conversationId, startedFresh]);
+
+  /**
+   * Begin a new thread with this agent.
+   *
+   * Nothing is created here. The run endpoint opens a conversation when it is
+   * given no id, so a blank slate plus the next message is enough — and an
+   * abandoned blank chat leaves no empty row behind.
+   */
+  const newChat = () => {
+    if (running) return;
+    setStartedFresh(true);
+    conversationRef.current = null;
+    setConversationId(null);
+    setPending(null);
+    setStreamed('');
+    setActivity([]);
+    setUsage(null);
+    setError(null);
+    setRunId(null);
+  };
 
   const handleEvent = useCallback((event: RuntimeStreamEvent) => {
     switch (event.type) {
@@ -212,6 +239,8 @@ export function AgentChat({ agent }: { agent: Agent }) {
           setRunId(info.runId);
           conversationRef.current = info.conversationId;
           setConversationId(info.conversationId);
+          // It has a thread now, so resuming it later is the right behaviour.
+          setStartedFresh(false);
         },
         onEvent: handleEvent,
       });
@@ -256,8 +285,30 @@ export function AgentChat({ agent }: { agent: Agent }) {
   );
   const empty = visible.length === 0 && !pending && !streamed && !running;
 
+  // Only worth offering once there is something to leave behind.
+  const canStartNew = Boolean(conversationId) && visible.length > 0;
+
   return (
     <div className="flex h-[calc(100vh-17rem)] min-h-[26rem] flex-col gap-3">
+      {canStartNew ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="truncate text-xs text-muted-foreground">
+            {conversation?.conversation?.title ? (
+              <>
+                Continuing{' '}
+                <span className="text-foreground">{conversation.conversation.title}</span>
+              </>
+            ) : (
+              'Continuing the most recent conversation.'
+            )}
+          </p>
+          <Button variant="outline" size="sm" onClick={newChat} disabled={running}>
+            <MessageSquarePlus />
+            New chat
+          </Button>
+        </div>
+      ) : null}
+
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-subtle">
         {empty ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
