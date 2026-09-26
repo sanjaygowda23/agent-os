@@ -76,7 +76,9 @@ export default function RunsPage() {
         run.output ?? '',
         run.error ?? '',
         run.model,
-        agentName(run.agentId),
+        // Looked up here rather than through the helper above: that function
+        // is recreated every render, so depending on it would defeat the memo.
+        agents?.find((agent) => agent.id === run.agentId)?.name ?? '',
       ]
         .join(' ')
         .toLowerCase();
