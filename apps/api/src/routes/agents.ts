@@ -3,7 +3,7 @@
  * Section 3 Phase 1: "Agent creation with system prompt and model
  * configuration"; Section 12: the agent configuration page).
  */
-import { and, asc, eq, getDatabase, agentTools, agents, integrations } from '@agent-os/database';
+import { and, asc, desc, eq, getDatabase, agentTools, agents, integrations } from '@agent-os/database';
 import { DEFAULT_MODEL, isKnownModel, MODELS } from '@agent-os/llm';
 import { isPolicyAllowed, type ToolDescriptor } from '@agent-os/tool-sdk';
 import {
@@ -96,7 +96,9 @@ const agentRoutes: FastifyPluginAsync = async (app) => {
       .select()
       .from(agents)
       .where(eq(agents.workspaceId, request.workspace!.id))
-      .orderBy(asc(agents.name));
+      // Newest first: you create an agent and immediately want to open it,
+      // which alphabetical order buries as soon as there are more than a few.
+      .orderBy(desc(agents.createdAt));
 
     return { agents: rows as Agent[] };
   });

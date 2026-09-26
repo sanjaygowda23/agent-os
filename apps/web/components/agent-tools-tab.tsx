@@ -10,7 +10,8 @@
  */
 import { describeMode, isPolicyAllowed, type ToolDescriptor } from '@agent-os/tool-sdk';
 import type { AgentTool } from '@agent-os/types';
-import { useState } from 'react';
+import { Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,8 +23,33 @@ export function AgentToolsTab({ agentId, tools }: { agentId: string; tools: Agen
   const { data: catalog, isLoading, isError, error } = useToolCatalog();
   const upsert = useUpsertAgentTool(agentId);
   const remove = useRemoveAgentTool(agentId);
+  const [query, setQuery] = useState('');
 
-  const assigned = new Map(tools.map((tool) => [tool.toolName, tool]));
+  const assigned = useMemo(() => new Map(tools.map((tool) => [tool.toolName, tool])), [tools]);
+
+  /**
+   * What this agent already has, first.
+   *
+   * The catalogue arrives alphabetically, so a tool you assigned sat wherever
+   * its name fell — with seventeen of them you had to hunt for your own
+   * configuration. Within each group the original order is kept, so nothing
+   * jumps around as you assign things.
+   */
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+
+    const matches = (catalog ?? []).filter(
+      (tool) =>
+        !needle ||
+        tool.name.toLowerCase().includes(needle) ||
+        tool.description.toLowerCase().includes(needle),
+    );
+
+    return [
+      ...matches.filter((tool) => assigned.has(tool.name)),
+      ...matches.filter((tool) => !assigned.has(tool.name)),
+    ];
+  }, [catalog, assigned, query]);
 
   if (isError) {
     return <p className="text-sm text-destructive">{(error as Error).message}</p>;
@@ -38,7 +64,27 @@ export function AgentToolsTab({ agentId, tools }: { agentId: string; tools: Agen
         Only assigned, enabled tools are offered to the model. Everything else is denied.
       </p>
 
-      {catalog?.map((descriptor) => (
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={`Search ${catalog?.length ?? 0} tools`}
+          aria-label="Search tools"
+          className="pl-10"
+        />
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          No tool matches &ldquo;{query}&rdquo;.
+        </p>
+      ) : null}
+
+      {visible.map((descriptor) => (
         <ToolRow
           key={descriptor.name}
           descriptor={descriptor}
