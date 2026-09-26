@@ -29,8 +29,8 @@ import {
   runs,
   workflows,
 } from '@agent-os/database';
-import type { WorkflowGraph, WorkflowNode } from '@agent-os/types';
-import { validateWorkflow } from '@agent-os/types';
+import type { ConditionOperator, WorkflowGraph, WorkflowNode } from '@agent-os/types';
+import { CONDITION_OPERATORS, validateWorkflow } from '@agent-os/types';
 
 import { streamRun } from './agent-runtime-client.js';
 import { buildRunRequest } from './run-request.js';
@@ -71,6 +71,30 @@ async function emit(context: Context, type: string, data: Record<string, unknown
  * arbitrary code would be the same hole `tools/calculator.py` exists to avoid,
  * and Section 14 warns against building a language nobody asked for.
  */
+/**
+ * One implementation per operator, keyed by the shared list in
+ * @agent-os/types. Typing it as a full Record is the point: adding an
+ * operator there without handling it here is a compile error, rather than a
+ * test that quietly evaluates false for every run.
+ */
+const COMPARATORS: Record<ConditionOperator, (text: string, operand: string) => boolean> = {
+  contains: (text, operand) => text.toLowerCase().includes(operand.toLowerCase()),
+  'not-contains': (text, operand) => !text.toLowerCase().includes(operand.toLowerCase()),
+  equals: (text, operand) => text.toLowerCase() === operand.toLowerCase(),
+  matches: (text, operand) => {
+    try {
+      return new RegExp(operand, 'i').test(text);
+    } catch {
+      // A bad pattern is false, not a crash.
+      return false;
+    }
+  },
+};
+
+function isConditionOperator(value: string): value is ConditionOperator {
+  return (CONDITION_OPERATORS as readonly string[]).includes(value);
+}
+
 export function evaluateCondition(expression: string, input: string): boolean {
   const text = input.trim();
   const raw = expression.trim();
@@ -81,50 +105,34 @@ export function evaluateCondition(expression: string, input: string): boolean {
 
   const [operator = '', ...rest] = raw.split(':');
   const operand = rest.join(':').trim();
+  const name = operator.trim().toLowerCase();
 
-  switch (operator.trim().toLowerCase()) {
-    case 'contains':
-      return text.toLowerCase().includes(operand.toLowerCase());
-    case 'not-contains':
-      return !text.toLowerCase().includes(operand.toLowerCase());
-    case 'equals':
-      return text.toLowerCase() === operand.toLowerCase();
-    case 'matches':
-      try {
-        return new RegExp(operand, 'i').test(text);
-      } catch {
-        // A bad pattern is false, not a crash.
-        return false;
-      }
-    default:
-      // An unrecognised expression is false rather than silently true: a
-      // workflow should not take a branch because its test was malformed.
-      return false;
+  if (!isConditionOperator(name)) {
+    // An unrecognised expression is false rather than silently true: a
+    // workflow should not take a branch because its test was malformed.
+    // validateWorkflow refuses these before a run starts, so reaching here
+    // means the graph was stored before that check existed.
+    return false;
   }
+
+  return COMPARATORS[name](text, operand);
 }
 
 function outgoing(graph: WorkflowGraph, nodeId: string, branch?: string) {
   return graph.edges.filter(
     (edge) =>
-      edge.source === nodeId &&
-      (branch === undefined || (edge.sourceHandle ?? 'true') === branch),
+      edge.source === nodeId && (branch === undefined || (edge.sourceHandle ?? 'true') === branch),
   );
 }
 
 /** Run one agent node by driving its own Section 5 loop. */
-async function runAgentNode(
-  node: WorkflowNode,
-  input: string,
-  context: Context,
-): Promise<string> {
+async function runAgentNode(node: WorkflowNode, input: string, context: Context): Promise<string> {
   const db = getDatabase();
 
   const [agent] = await db
     .select()
     .from(agents)
-    .where(
-      and(eq(agents.id, node.data.agentId!), eq(agents.workspaceId, context.workspaceId)),
-    )
+    .where(and(eq(agents.id, node.data.agentId!), eq(agents.workspaceId, context.workspaceId)))
     .limit(1);
 
   if (!agent) throw new Error(`Agent for node "${node.data.label || node.id}" no longer exists.`);
@@ -194,10 +202,7 @@ async function awaitApproval(
     })
     .returning({ id: approvals.id });
 
-  await db
-    .update(runs)
-    .set({ status: 'awaiting_approval' })
-    .where(eq(runs.id, context.runId));
+  await db.update(runs).set({ status: 'awaiting_approval' }).where(eq(runs.id, context.runId));
 
   await emit(context, 'approval_requested', {
     iteration: context.steps,
@@ -384,8 +389,7 @@ async function runToolNode(
 
     return {
       ok: true,
-      output:
-        typeof payload.result === 'string' ? payload.result : JSON.stringify(payload.result),
+      output: typeof payload.result === 'string' ? payload.result : JSON.stringify(payload.result),
     };
   } catch (error) {
     return {
@@ -432,10 +436,7 @@ export async function executeWorkflow(runId: string, workspaceId: string): Promi
 
   const graph = workflow.graph as WorkflowGraph;
 
-  await db
-    .update(runs)
-    .set({ status: 'running', startedAt: new Date() })
-    .where(eq(runs.id, runId));
+  await db.update(runs).set({ status: 'running', startedAt: new Date() }).where(eq(runs.id, runId));
 
   await emit(context, 'run_started', {
     agentId: run.agentId,

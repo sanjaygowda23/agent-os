@@ -554,7 +554,6 @@ export const internalMemoryWriteSchema = z.object({
   sourceRunId: z.string().uuid().nullish(),
 });
 
-
 // ===========================================================================
 // Step 5 - MCP integration (Section 3 Phase 3, Section 10: `integrations`)
 // ===========================================================================
@@ -799,9 +798,7 @@ export const internalArtifactSchema = z.object({
   runId: z
     .string()
     .nullish()
-    .transform((value) =>
-      value && /^[0-9a-f-]{36}$/i.test(value) ? value : null,
-    ),
+    .transform((value) => (value && /^[0-9a-f-]{36}$/i.test(value) ? value : null)),
   name: z.string().min(1).max(200),
   kind: artifactKindSchema,
   mimeType: z.string().min(1).max(200),
@@ -907,6 +904,62 @@ export interface WorkflowValidationIssue {
 }
 
 /**
+ * What a condition node's test may say.
+ *
+ * Exported so the evaluator in apps/api uses the same list. Two copies would
+ * drift, and the failure mode is silent: the editor would accept an operator
+ * the executor does not implement, and the branch would just never be taken.
+ */
+export const CONDITION_OPERATORS = ['contains', 'not-contains', 'equals', 'matches'] as const;
+export type ConditionOperator = (typeof CONDITION_OPERATORS)[number];
+
+/** Tests that take no operand. */
+export const CONDITION_BARE = ['empty', 'not-empty'] as const;
+
+/**
+ * Why an expression is unusable, or null when it is fine.
+ *
+ * A malformed test is not a small problem. `evaluateCondition` returns false
+ * for anything it cannot parse — deliberately, since guessing a branch would
+ * be worse — so a typo sends every run down the same path with nothing to
+ * show that the test was never really evaluated.
+ */
+export function conditionExpressionProblem(expression: string): string | null {
+  const raw = expression.trim();
+  if (!raw) return 'Give this condition something to test.';
+
+  if ((CONDITION_BARE as readonly string[]).includes(raw.toLowerCase())) return null;
+
+  const separator = raw.indexOf(':');
+  if (separator === -1) {
+    return (
+      `"${raw}" is not a test. Use one of ` +
+      `${CONDITION_OPERATORS.map((o) => `${o}: value`).join(', ')}, ` +
+      `or ${CONDITION_BARE.join(' / ')}.`
+    );
+  }
+
+  const operator = raw.slice(0, separator).trim().toLowerCase();
+  const operand = raw.slice(separator + 1).trim();
+
+  if (!(CONDITION_OPERATORS as readonly string[]).includes(operator)) {
+    return `"${operator}" is not a known test. Use ${CONDITION_OPERATORS.join(', ')}.`;
+  }
+
+  if (!operand) return `"${operator}:" needs something to compare against.`;
+
+  if (operator === 'matches') {
+    try {
+      new RegExp(operand);
+    } catch {
+      return `"${operand}" is not a valid regular expression.`;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Check a graph before it is executed.
  *
  * Run on both sides: the editor shows the issues, and the API refuses to
@@ -939,7 +992,10 @@ export function validateWorkflow(graph: WorkflowGraph): WorkflowValidationIssue[
   }
 
   if (!graph.nodes.some((node) => node.type === 'end')) {
-    issues.push({ nodeId: null, message: 'Add an end node so the workflow knows when it is done.' });
+    issues.push({
+      nodeId: null,
+      message: 'Add an end node so the workflow knows when it is done.',
+    });
   }
 
   for (const node of graph.nodes) {
@@ -952,8 +1008,9 @@ export function validateWorkflow(graph: WorkflowGraph): WorkflowValidationIssue[
       issues.push({ nodeId: node.id, message: 'Choose a tool for this node.' });
     }
     if (node.type === 'condition') {
-      if (!node.data.expression) {
-        issues.push({ nodeId: node.id, message: 'Give this condition something to test.' });
+      const problem = conditionExpressionProblem(node.data.expression ?? '');
+      if (problem) {
+        issues.push({ nodeId: node.id, message: problem });
       }
       // Without both branches the condition can only ever go one way.
       const branches = new Set(outgoing.map((edge) => edge.sourceHandle ?? 'true'));
