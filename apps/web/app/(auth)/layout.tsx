@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
  */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1fr_minmax(0,32rem)]">
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
       {/* Form */}
       <div className="relative order-2 flex items-center justify-center overflow-hidden px-4 py-14 lg:order-1">
         <div className="aurora opacity-40 lg:hidden" aria-hidden />

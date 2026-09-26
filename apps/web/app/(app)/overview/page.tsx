@@ -122,7 +122,11 @@ export default function OverviewPage() {
       {hasNothing ? (
         <FirstRun />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+        // minmax(0,…) rather than a plain fr: an fr track keeps
+        // min-width:auto, so one long unbroken run input sets the column's
+        // minimum and the whole page scrolls sideways instead of the row
+        // truncating.
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle>Recent runs</CardTitle>

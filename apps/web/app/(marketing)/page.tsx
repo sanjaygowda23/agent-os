@@ -409,7 +409,7 @@ function Governance() {
           lead="An agent that can act on the outside world needs a place where a person can say no. This is that place."
         />
 
-        <div className="mt-14 grid gap-12 lg:grid-cols-[1fr_24rem]">
+        <div className="mt-14 grid gap-12 lg:grid-cols-[minmax(0,1fr)_24rem]">
           <ul className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
             {controls.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex gap-3.5">
@@ -492,7 +492,7 @@ function Observability() {
   return (
     <section className="border-b border-border bg-surface">
       <div className="mx-auto max-w-6xl px-5 py-20">
-        <div className="grid gap-12 lg:grid-cols-[22rem_1fr]">
+        <div className="grid gap-12 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
               Observability
