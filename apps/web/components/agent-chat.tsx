@@ -233,8 +233,15 @@ export function AgentChat({ agent }: { agent: Agent }) {
       void queryClient.invalidateQueries({ queryKey: agentKeys.runs(workspaceId, agent.id) });
 
       // Only now is the stored transcript authoritative, so the optimistic
-      // copy can go without the message flickering out and back.
+      // copies can go without anything flickering out and back.
+      //
+      // Both of them: the streamed text was previously only reset at the
+      // start of the *next* send, so once the conversation reloaded the
+      // assistant reply rendered twice - once from the stored message and
+      // once from the buffer still holding the same words.
       setPending(null);
+      setStreamed('');
+      setActivity([]);
     }
   };
 
