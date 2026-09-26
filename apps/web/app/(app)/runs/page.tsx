@@ -7,11 +7,12 @@
  * is anything running, did anything fail, and what has this cost me. The list
  * below answers "which one".
  */
-import { Activity, AlertTriangle, CheckCircle2, FileText } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, FileText, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { StatusBadge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { PageHeader, Stat } from '@/components/ui/page-header';
 import { EmptyState, ListSkeleton } from '@/components/ui/states';
 import { useAgents, useRuns } from '@/lib/agents';
@@ -32,6 +33,7 @@ export default function RunsPage() {
   const { data: runs, isLoading } = useRuns();
   const { data: agents } = useAgents();
   const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
 
   const agentName = (agentId: string) =>
     agents?.find((agent) => agent.id === agentId)?.name ?? 'Unknown agent';
@@ -49,10 +51,38 @@ export default function RunsPage() {
 
   const visible = useMemo(() => {
     const all = runs ?? [];
-    if (filter === 'all') return all;
-    if (filter === 'active') return all.filter((run) => ACTIVE.has(run.status));
-    return all.filter((run) => run.status === filter);
-  }, [runs, filter]);
+
+    const byStatus =
+      filter === 'all'
+        ? all
+        : filter === 'active'
+          ? all.filter((run) => ACTIVE.has(run.status))
+          : all.filter((run) => run.status === filter);
+
+    const needle = query.trim().toLowerCase();
+    if (!needle) return byStatus;
+
+    /**
+     * Matched against everything visible on the row.
+     *
+     * The agent name and model are included deliberately: "which of the
+     * researcher's runs failed" is as common a question as searching for
+     * words in the prompt, and both are on screen, so both should be
+     * searchable.
+     */
+    return byStatus.filter((run) => {
+      const haystack = [
+        run.input,
+        run.output ?? '',
+        run.error ?? '',
+        run.model,
+        agentName(run.agentId),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [runs, filter, query, agents]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -71,6 +101,20 @@ export default function RunsPage() {
         />
         <Stat label="Tokens" value={stats.tokens.toLocaleString()} />
         <Stat label="Estimated cost" value={`$${stats.cost.toFixed(4)}`} hint="all time" />
+      </div>
+
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search runs by prompt, answer, error, agent or model"
+          aria-label="Search runs"
+          className="pl-10"
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -113,11 +157,19 @@ export default function RunsPage() {
       ) : visible.length === 0 ? (
         <EmptyState
           icon={filter === 'failed' ? CheckCircle2 : Activity}
-          title={filter === 'failed' ? 'Nothing has failed' : `No ${filter} runs`}
+          title={
+            query
+              ? 'No run matches that'
+              : filter === 'failed'
+                ? 'Nothing has failed'
+                : `No ${filter} runs`
+          }
           description={
-            filter === 'failed'
-              ? 'Every run in this workspace finished or was cancelled deliberately.'
-              : 'Try a different filter.'
+            query
+              ? `Nothing in ${filter === 'all' ? 'this workspace' : `the ${filter} runs`} contains "${query}".`
+              : filter === 'failed'
+                ? 'Every run in this workspace finished or was cancelled deliberately.'
+                : 'Try a different filter.'
           }
         />
       ) : (
