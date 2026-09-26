@@ -12,13 +12,13 @@
 import type { Agent, RunEventData, RuntimeStreamEvent } from '@agent-os/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Bot, Sparkles, Square, User } from 'lucide-react';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ApprovalQueue } from '@/components/approval-queue';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { agentKeys, useCancelRun, useConversation } from '@/lib/agents';
+import { agentKeys, useCancelRun, useConversation, useConversations } from '@/lib/agents';
 import { startRunStream } from '@/lib/run-stream';
 import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -35,6 +35,14 @@ export function AgentChat({ agent }: { agent: Agent }) {
   const cancelRun = useCancelRun();
 
   const [conversationId, setConversationId] = useState<string | null>(null);
+  /**
+   * The message being sent, shown before the server has stored it.
+   *
+   * `conversation` only reloads once the run finishes, so without this the
+   * transcript sat on the previous exchange for the whole run — you would
+   * send a second question and still be looking at the first one.
+   */
+  const [pending, setPending] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [streamed, setStreamed] = useState('');
   const [activity, setActivity] = useState<ActivityLine[]>([]);
@@ -44,7 +52,34 @@ export function AgentChat({ agent }: { agent: Agent }) {
   const [error, setError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+
+  /**
+   * The live conversation id, for the cleanup in `send`.
+   *
+   * `conversationId` there is captured from the render that created the
+   * handler, so on the first message it is still null when the run ends and
+   * the wrong query gets invalidated.
+   */
+  const conversationRef = useRef<string | null>(null);
+
   const { data: conversation } = useConversation(conversationId);
+  const { data: conversations } = useConversations(agent.id);
+
+  /**
+   * Pick up where this agent left off.
+   *
+   * The chat unmounts when you switch to Runs or Tools, taking
+   * `conversationId` with it — so coming back showed an empty transcript and
+   * the next message opened a *new* conversation, stranding the old one. The
+   * history is on the server; adopt the most recent one for this agent.
+   * The list is ordered by `updatedAt` descending.
+   */
+  useEffect(() => {
+    if (conversationId || !conversations?.length) return;
+    const latest = conversations[0]!.id;
+    conversationRef.current = latest;
+    setConversationId(latest);
+  }, [conversations, conversationId]);
 
   const handleEvent = useCallback((event: RuntimeStreamEvent) => {
     switch (event.type) {
@@ -156,6 +191,7 @@ export function AgentChat({ agent }: { agent: Agent }) {
 
     const message = input.trim();
     setInput('');
+    setPending(message);
     setStreamed('');
     setActivity([]);
     setUsage(null);
@@ -174,6 +210,7 @@ export function AgentChat({ agent }: { agent: Agent }) {
         signal: controller.signal,
         onAccepted: (info) => {
           setRunId(info.runId);
+          conversationRef.current = info.conversationId;
           setConversationId(info.conversationId);
         },
         onEvent: handleEvent,
@@ -185,11 +222,19 @@ export function AgentChat({ agent }: { agent: Agent }) {
       abortRef.current = null;
 
       // Reload the persisted conversation, so what is shown matches what the
-      // API actually stored.
+      // API actually stored. The ref, not the closure: on a first message the
+      // id only exists once the run has been accepted.
+      await queryClient.invalidateQueries({
+        queryKey: agentKeys.conversation(workspaceId, conversationRef.current ?? ''),
+      });
       void queryClient.invalidateQueries({
-        queryKey: agentKeys.conversation(workspaceId, conversationId ?? ''),
+        queryKey: agentKeys.conversations(workspaceId, agent.id),
       });
       void queryClient.invalidateQueries({ queryKey: agentKeys.runs(workspaceId, agent.id) });
+
+      // Only now is the stored transcript authoritative, so the optimistic
+      // copy can go without the message flickering out and back.
+      setPending(null);
     }
   };
 
@@ -202,7 +247,7 @@ export function AgentChat({ agent }: { agent: Agent }) {
   const visible = stored.filter(
     (message) => message.role === 'user' || message.role === 'assistant',
   );
-  const empty = visible.length === 0 && !streamed && !running;
+  const empty = visible.length === 0 && !pending && !streamed && !running;
 
   return (
     <div className="flex h-[calc(100vh-17rem)] min-h-[26rem] flex-col gap-3">
@@ -225,6 +270,9 @@ export function AgentChat({ agent }: { agent: Agent }) {
             {message.content}
           </Bubble>
         ))}
+
+        {/* Shown until the stored transcript catches up and includes it. */}
+        {pending ? <Bubble role="user">{pending}</Bubble> : null}
 
         {/* What the agent is doing right now, between the question and the
             answer. Indented under the reply it belongs to, so the transcript
