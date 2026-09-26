@@ -17,7 +17,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApprovalQueue } from '@/components/approval-queue';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { agentKeys, useCancelRun, useConversation, useConversations } from '@/lib/agents';
 import { startRunStream } from '@/lib/run-stream';
 import { cn } from '@/lib/utils';
@@ -95,6 +95,20 @@ export function AgentChat({ agent }: { agent: Agent }) {
    * given no id, so a blank slate plus the next message is enough — and an
    * abandoned blank chat leaves no empty row behind.
    */
+  /** Open one of this agent's earlier threads. */
+  const openConversation = (id: string) => {
+    if (running || id === conversationId) return;
+    setStartedFresh(false);
+    conversationRef.current = id;
+    setConversationId(id);
+    setPending(null);
+    setStreamed('');
+    setActivity([]);
+    setUsage(null);
+    setError(null);
+    setRunId(null);
+  };
+
   const newChat = () => {
     if (running) return;
     setStartedFresh(true);
@@ -287,22 +301,46 @@ export function AgentChat({ agent }: { agent: Agent }) {
 
   // Only worth offering once there is something to leave behind.
   const canStartNew = Boolean(conversationId) && visible.length > 0;
+  const threads = conversations ?? [];
 
   return (
     <div className="flex h-[calc(100vh-17rem)] min-h-[26rem] flex-col gap-3">
-      {canStartNew ? (
+      {canStartNew || threads.length > 1 ? (
         <div className="flex items-center justify-between gap-3">
-          <p className="truncate text-xs text-muted-foreground">
-            {conversation?.conversation?.title ? (
-              <>
-                Continuing{' '}
-                <span className="text-foreground">{conversation.conversation.title}</span>
-              </>
-            ) : (
-              'Continuing the most recent conversation.'
-            )}
-          </p>
-          <Button variant="outline" size="sm" onClick={newChat} disabled={running}>
+          {/*
+            Which thread you are in was otherwise invisible, and there was no
+            way back into an older one — the Conversations page could list
+            them but only ever reopened the latest.
+          */}
+          {threads.length > 1 ? (
+            <Select
+              value={conversationId ?? ''}
+              onChange={(event) => openConversation(event.target.value)}
+              disabled={running}
+              aria-label="Conversation"
+              className="h-8 max-w-xs text-xs"
+            >
+              {!conversationId ? <option value="">New conversation</option> : null}
+              {threads.map((thread) => (
+                <option key={thread.id} value={thread.id}>
+                  {thread.title}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <p className="truncate text-xs text-muted-foreground">
+              {conversation?.conversation?.title ? (
+                <>
+                  Continuing{' '}
+                  <span className="text-foreground">{conversation.conversation.title}</span>
+                </>
+              ) : (
+                'Continuing the most recent conversation.'
+              )}
+            </p>
+          )}
+
+          <Button variant="outline" size="sm" onClick={newChat} disabled={running || !canStartNew}>
             <MessageSquarePlus />
             New chat
           </Button>
