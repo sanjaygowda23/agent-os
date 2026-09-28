@@ -1,0 +1,43 @@
+Starting agent-os locally (Windows, PowerShell). One terminal per step.
+Secrets (API keys, S3 keys, Composio key) live in .env only - never here.
+
+
+1. Database and queue
+   --env-file matters: without it compose ignores .env, binds 5432/6379
+   instead of 55432/56379, and collides with other projects on those ports.
+
+docker compose --env-file D:\agent-os\.env -f D:\agent-os\infrastructure\docker\docker-compose.yml up -d postgres redis
+
+
+2. Agent runtime (start once - a second copy fails with "port 8000 in use")
+
+cd D:\agent-os\services\agent-runtime; .venv\Scripts\python.exe -m uvicorn main:app --port 8000 --host 127.0.0.1
+
+
+3. API
+
+cd D:\agent-os\apps\api; node_modules\.bin\tsx watch src/server.ts
+
+
+4. Worker
+
+cd D:\agent-os\apps\worker; node_modules\.bin\tsx watch src/main.ts
+
+
+5. Web app -> http://localhost:3000
+
+cd D:\agent-os\apps\web; node_modules\.bin\next dev --port 3000
+
+
+If port 8000 is stuck after closing the runtime:
+
+Get-NetTCPConnection -LocalPort 8000 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+
+The runtime does not reload on code changes; restart it after pulling.
+The API and worker reload on their own.
+
+
+Features added:
+1. Agent file upload - read, write, update (chat attachments)
+2. Composio (hosted MCP, transport http)
+3. Simple Storage Service - S3 bucket (Backblaze B2, STORAGE_BACKEND=s3)

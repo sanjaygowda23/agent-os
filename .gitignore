@@ -31,3 +31,6 @@ __pycache__/
 
 # Workspace file sandbox (tools)
 .data/
+
+# Personal files kept in the working copy, not the repo
+Sanjay_Gowda_Portfolio.pdf
