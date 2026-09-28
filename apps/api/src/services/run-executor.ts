@@ -11,7 +11,7 @@ import type { RunStatus } from '@agent-os/types';
 
 import { streamRun } from './agent-runtime-client.js';
 import { RunRecorder } from './run-recorder.js';
-import { buildRunRequest } from './run-request.js';
+import { buildRunRequest, ToolCatalogUnavailableError } from './run-request.js';
 
 export interface RunOutcome {
   status: RunStatus;
@@ -53,7 +53,20 @@ export async function executeRun(runId: string, workspaceId: string): Promise<Ru
     };
   }
 
-  const built = await buildRunRequest(runId, workspaceId);
+  let built: Awaited<ReturnType<typeof buildRunRequest>>;
+
+  try {
+    built = await buildRunRequest(runId, workspaceId);
+  } catch (error) {
+    if (!(error instanceof ToolCatalogUnavailableError)) throw error;
+
+    await db
+      .update(runs)
+      .set({ status: 'failed', error: error.message, finishedAt: new Date() })
+      .where(eq(runs.id, runId));
+
+    return { status: 'failed', iterations: 0 };
+  }
 
   if (!built) {
     // The run or its agent was deleted between enqueue and pickup. Saying so

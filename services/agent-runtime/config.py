@@ -71,6 +71,13 @@ class Settings(BaseSettings):
     # Per-request ceiling on a single LLM call.
     llm_request_timeout_s: float = 120.0
 
+    # Retries for a rate-limited (429) or briefly unavailable (5xx) gateway,
+    # made only before any of the reply has streamed. A wait the gateway asks
+    # for beyond llm_retry_max_wait_s is not attempted - that is a daily
+    # quota, not a per-minute one, and waiting would only fail later.
+    llm_max_retries: int = 2
+    llm_retry_max_wait_s: float = 30.0
+
     # --- Memory / RAG (Section 3 Phase 4, Section 13) ----------------------
 
     # "openai_compatible" (default) talks the OpenAI /embeddings format, which

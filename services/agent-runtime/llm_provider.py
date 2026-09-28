@@ -9,9 +9,12 @@ chosen per model, so one provider instance serves all three.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
+import re
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -21,9 +24,54 @@ from catalog import get_catalog
 from config import Settings
 from schemas import AgentConfig, Message, ToolCall, ToolDefinition
 
+logger = logging.getLogger(__name__)
+
+# Worth a second attempt: rate limits and a gateway that is briefly down.
+# Everything else (bad key, bad request, unknown model) fails the same way
+# however often it is sent.
+RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
+
+# "Please try again in 11.38s" (Groq), "Please retry in 9.74s" (Google),
+# and Google's structured "retryDelay": "9s".
+_RETRY_HINT = re.compile(
+    r"""(?:try\s+again\s+in|retry\s+in|"retryDelay"\s*:\s*")\s*([\d.]+)\s*s""",
+    re.IGNORECASE,
+)
+
 
 class LLMError(RuntimeError):
     """Provider call failed in a way the run cannot recover from."""
+
+
+class _RetryableLLMError(LLMError):
+    """A failure a later attempt could get past, and how long to wait first."""
+
+    def __init__(self, message: str, wait_s: float) -> None:
+        super().__init__(message)
+        self.wait_s = wait_s
+
+
+def _retry_after(response: httpx.Response, body: str, *, attempt_default: float) -> float:
+    """How long the gateway asked us to wait, or a short default.
+
+    The header is the standard place; the body is where Groq and Google
+    actually put it. A little is added to the hint, because retrying at the
+    exact second the window reopens tends to land just before it does.
+    """
+    header = response.headers.get("retry-after", "").strip()
+    try:
+        return max(0.0, float(header)) + 0.5
+    except ValueError:
+        pass
+
+    match = _RETRY_HINT.search(body)
+    if match:
+        try:
+            return float(match.group(1)) + 0.5
+        except ValueError:
+            pass
+
+    return attempt_default
 
 
 @dataclass
@@ -194,9 +242,16 @@ class OpenAICompatibleProvider(LLMProvider):
     configured with.
     """
 
-    def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        client: httpx.AsyncClient | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
         self._settings = settings
         self._client = client
+        # Injectable so the retry tests do not actually wait.
+        self._sleep = sleep
 
     def _gateway(self, model_id: str) -> tuple[str, str, str]:
         """The provider name, base URL and key serving this model."""
@@ -254,10 +309,68 @@ class OpenAICompatibleProvider(LLMProvider):
         messages: list[Message],
         tools: list[ToolDefinition],
     ) -> AsyncIterator[LLMStreamItem]:
+        """Stream one model turn, retrying what is safe to retry.
+
+        Two things are retried, and only while nothing has been streamed to
+        the caller yet - after the first delta the user has seen part of an
+        answer, and a second attempt would contradict it:
+
+        - A rate limit or a gateway 5xx. Free tiers (Groq's per-minute token
+          cap, Gemini's per-minute request cap) return 429 routinely, and the
+          body says how long to wait. A wait longer than the configured
+          ceiling is not attempted: that is a daily quota, and waiting on it
+          would only hold the run open to fail anyway.
+        - An empty reply - no text and no tool call. Observed on Groq, where
+          the same request succeeds when repeated. It is retried once, then
+          passed through as before, since an empty turn after a tool result
+          can be legitimate.
+        """
         provider, base_url, api_key = self._gateway(agent.model)
         if not api_key:
             raise LLMError(f"No API key configured for the {provider} gateway.")
 
+        max_attempts = 1 + max(0, self._settings.llm_max_retries)
+        attempt = 0
+        retried_empty = False
+
+        while True:
+            attempt += 1
+            streamed = False
+
+            try:
+                async for item in self._stream_once(provider, base_url, api_key, agent, messages, tools):
+                    if isinstance(item, ContentDelta):
+                        streamed = True
+                        yield item
+                        continue
+
+                    if not streamed and not item.content and not item.tool_calls and not retried_empty:
+                        retried_empty = True
+                        logger.warning("%s returned an empty reply for %s; retrying once", provider, agent.model)
+                        break
+
+                    yield item
+                    return
+
+            except _RetryableLLMError as error:
+                if streamed or attempt >= max_attempts or error.wait_s > self._settings.llm_retry_max_wait_s:
+                    raise LLMError(str(error)) from None
+
+                logger.warning(
+                    "%s; retrying in %.1fs (attempt %d of %d)", error, error.wait_s, attempt + 1, max_attempts
+                )
+                await self._sleep(error.wait_s)
+
+    async def _stream_once(
+        self,
+        provider: str,
+        base_url: str,
+        api_key: str,
+        agent: AgentConfig,
+        messages: list[Message],
+        tools: list[ToolDefinition],
+    ) -> AsyncIterator[LLMStreamItem]:
+        """One request to the gateway. Raises `_RetryableLLMError` when a retry could help."""
         content_parts: list[str] = []
         accumulator = _ToolCallAccumulator()
         finish_reason = "stop"
@@ -277,9 +390,11 @@ class OpenAICompatibleProvider(LLMProvider):
             ) as response:
                 if response.status_code >= 400:
                     body = (await response.aread()).decode("utf-8", errors="replace")
-                    raise LLMError(
-                        f"{provider} request failed ({response.status_code}): {body[:500]}"
-                    )
+                    message = f"{provider} request failed ({response.status_code}): {body[:500]}"
+
+                    if response.status_code in RETRYABLE_STATUSES:
+                        raise _RetryableLLMError(message, _retry_after(response, body, attempt_default=2.0))
+                    raise LLMError(message)
 
                 async for line in response.aiter_lines():
                     if not line or not line.startswith("data:"):

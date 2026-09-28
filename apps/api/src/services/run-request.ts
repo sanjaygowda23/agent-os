@@ -60,6 +60,36 @@ function toRuntimeTool(
   ];
 }
 
+/**
+ * The runtime's own tools could not be listed, so the run was not started.
+ *
+ * Failing is the honest outcome: the catalogue comes from the same runtime
+ * that would execute the run, so if it cannot answer this it is unlikely to
+ * run an agent either - and a run that goes ahead without its tools looks
+ * like it worked while doing nothing the agent was configured for.
+ */
+export class ToolCatalogUnavailableError extends Error {
+  constructor(cause: unknown) {
+    const detail = cause instanceof Error ? cause.message : 'unreachable';
+    super(`The agent's tools could not be loaded from the agent runtime (${detail}).`);
+    this.name = 'ToolCatalogUnavailableError';
+  }
+}
+
+/** The native tool catalogue, with one retry for a runtime that blinked. */
+async function nativeToolCatalog(): Promise<ToolDescriptor[]> {
+  try {
+    return (await fetchToolCatalog()).tools;
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    try {
+      return (await fetchToolCatalog()).tools;
+    } catch (error) {
+      throw new ToolCatalogUnavailableError(error);
+    }
+  }
+}
+
 export interface BuiltRun {
   request: RuntimeRunRequest;
   conversationId: string | null;
@@ -139,17 +169,17 @@ export async function buildRunRequest(
 
   let catalog: ToolDescriptor[] = [];
   if (ownTools.length > 0 || agent.canDelegate) {
-    try {
-      const [native, discoveries] = await Promise.all([
-        fetchToolCatalog(),
-        discoverMcpServers(mcpServers),
-      ]);
-      catalog = [...native.tools, ...discoveries.flatMap((entry) => entry.tools)];
-    } catch {
-      // A run without tools is degraded but still useful; failing here would
-      // lose the run entirely because a server was briefly unreachable.
-      catalog = [];
-    }
+    // Fetched separately on purpose. These used to share one Promise.all, so
+    // an MCP server being slow or down also threw away every native tool, and
+    // the run went ahead with none - which the model reports as "I have no
+    // tools", or answers with nothing at all.
+    const [native, discoveries] = await Promise.all([
+      nativeToolCatalog(),
+      // An MCP server is someone else's service. Losing its tools for one run
+      // is a degraded run, not a failed one.
+      discoverMcpServers(mcpServers).catch(() => []),
+    ]);
+    catalog = [...native, ...discoveries.flatMap((entry) => entry.tools)];
   }
 
   // --- sub-agents (Section 6) ----------------------------------------------

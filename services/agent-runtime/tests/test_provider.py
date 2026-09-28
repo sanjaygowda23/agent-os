@@ -31,12 +31,46 @@ def sse(chunks: list[dict]) -> str:
     return body + "data: [DONE]\n\n"
 
 
+async def no_wait(_seconds: float) -> None:
+    return None
+
+
 def provider_for(body: str, status: int = 200) -> OpenAICompatibleProvider:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(status, text=body, headers={"content-type": "text/event-stream"})
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    return OpenAICompatibleProvider(settings(), client=client)
+    return OpenAICompatibleProvider(settings(), client=client, sleep=no_wait)
+
+
+def provider_for_sequence(
+    responses: list[tuple[int, str]],
+    waits: list[float] | None = None,
+    **overrides,
+) -> tuple[OpenAICompatibleProvider, list[int]]:
+    """A provider whose gateway answers each request with the next response.
+
+    Returns the provider and a list that fills with each request's position,
+    so a test can say how many attempts were made.
+    """
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(len(calls))
+        status, body = responses[min(len(calls) - 1, len(responses) - 1)]
+        return httpx.Response(status, text=body, headers={"content-type": "text/event-stream"})
+
+    async def record_wait(seconds: float) -> None:
+        if waits is not None:
+            waits.append(seconds)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = OpenAICompatibleProvider(
+        Settings(openrouter_api_key="test-key", llm_base_url="https://example.test/v1", **overrides),
+        client=client,
+        sleep=record_wait,
+    )
+    return provider, calls
 
 
 async def drain(provider: OpenAICompatibleProvider, tools: list[ToolDefinition] | None = None):
@@ -283,6 +317,132 @@ async def test_http_error_becomes_llm_error():
     assert "429" in str(caught.value)
 
 
+# --- Retries: rate limits, a flaky gateway, an empty reply -------------------
+
+REPLY = sse(
+    [
+        {"choices": [{"delta": {"content": "ok"}}]},
+        {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+    ]
+)
+EMPTY = sse([{"choices": [{"delta": {}, "finish_reason": "stop"}]}])
+GROQ_429 = (
+    '{"error":{"message":"Rate limit reached for model `qwen/qwen3.8-27b` on tokens per '
+    'minute (TPM): Limit 7000, Used 5016, Requested 3312. Please try again in 11.382s."}}'
+)
+
+
+async def test_a_rate_limit_waits_as_asked_then_succeeds():
+    waits: list[float] = []
+    provider, calls = provider_for_sequence([(429, GROQ_429), (200, REPLY)], waits)
+
+    items = await drain(provider)
+
+    assert len(calls) == 2
+    assert items[-1].content == "ok"
+    # The body's hint, plus a little margin.
+    assert waits == [pytest.approx(11.882)]
+
+
+async def test_retry_after_header_wins_over_the_body():
+    waits: list[float] = []
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(429, text=GROQ_429, headers={"retry-after": "3"})
+        return httpx.Response(200, text=REPLY, headers={"content-type": "text/event-stream"})
+
+    async def record(seconds: float) -> None:
+        waits.append(seconds)
+
+    provider = OpenAICompatibleProvider(
+        settings(), client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), sleep=record
+    )
+
+    await drain(provider)
+
+    assert waits == [3.5]
+
+
+async def test_a_wait_beyond_the_ceiling_fails_at_once():
+    # Google's daily quota says "retry in 56s": waiting would only fail later.
+    daily = '{"error":{"message":"Quota exceeded ... limit: 20. Please retry in 56.38s."}}'
+    provider, calls = provider_for_sequence([(429, daily), (200, REPLY)], llm_retry_max_wait_s=30)
+
+    with pytest.raises(LLMError) as caught:
+        await drain(provider)
+
+    assert len(calls) == 1
+    assert "429" in str(caught.value)
+
+
+async def test_gives_up_after_the_configured_retries():
+    provider, calls = provider_for_sequence([(503, "unavailable")], llm_max_retries=2)
+
+    with pytest.raises(LLMError) as caught:
+        await drain(provider)
+
+    assert len(calls) == 3
+    assert "503" in str(caught.value)
+
+
+async def test_a_client_error_is_not_retried():
+    provider, calls = provider_for_sequence([(400, '{"error":"bad request"}'), (200, REPLY)])
+
+    with pytest.raises(LLMError):
+        await drain(provider)
+
+    assert len(calls) == 1
+
+
+async def test_an_empty_reply_is_retried_once():
+    provider, calls = provider_for_sequence([(200, EMPTY), (200, REPLY)])
+
+    items = await drain(provider)
+
+    assert len(calls) == 2
+    assert items[-1].content == "ok"
+
+
+async def test_a_second_empty_reply_is_passed_through():
+    # An empty turn after a tool result can be legitimate, so it is not an error.
+    provider, calls = provider_for_sequence([(200, EMPTY)])
+
+    items = await drain(provider)
+
+    assert len(calls) == 2
+    assert isinstance(items[-1], CompletionResult)
+    assert items[-1].content == ""
+    assert items[-1].tool_calls == []
+
+
+async def test_a_tool_call_with_no_text_is_not_treated_as_empty():
+    tool_only = sse(
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {"index": 0, "id": "c0", "function": {"name": "calculator", "arguments": "{}"}}
+                            ]
+                        }
+                    }
+                ]
+            },
+            {"choices": [{"delta": {}, "finish_reason": "tool_calls"}]},
+        ]
+    )
+    provider, calls = provider_for_sequence([(200, tool_only)])
+
+    items = await drain(provider)
+
+    assert len(calls) == 1
+    assert items[-1].tool_calls[0].name == "calculator"
+
+
 async def test_missing_api_key_is_rejected_before_the_request():
     provider = OpenAICompatibleProvider(Settings(openrouter_api_key=""))
 
@@ -301,7 +461,9 @@ def routing_probe() -> tuple[OpenAICompatibleProvider, list[httpx.Request]]:
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, text=sse([]), headers={"content-type": "text/event-stream"})
+        # A real reply, not an empty one: an empty reply is retried, which
+        # would record a second request.
+        return httpx.Response(200, text=REPLY, headers={"content-type": "text/event-stream"})
 
     configured = Settings(
         openrouter_api_key="router-key",
