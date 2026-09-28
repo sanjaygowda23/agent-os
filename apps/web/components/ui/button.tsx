@@ -37,6 +37,9 @@ const buttonVariants = cva(
         lg: 'h-11 rounded-xl px-6 text-[15px]',
         icon: 'h-9 w-9',
         'icon-sm': 'h-8 w-8 rounded-md',
+        // Square counterpart to `lg`, so an icon button sits level with a
+        // large input or a large button beside it.
+        'icon-lg': 'h-11 w-11 rounded-xl',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

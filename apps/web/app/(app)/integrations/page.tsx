@@ -27,7 +27,15 @@ import {
   useUpdateIntegration,
 } from '@/lib/integrations';
 
-/** Section 3 Phase 3 names GitHub, filesystem and PostgreSQL as examples. */
+/**
+ * Starting points for the config box.
+ *
+ * Section 3 Phase 3 names GitHub, filesystem and PostgreSQL. Composio is
+ * here because it is a hosted MCP endpoint that fronts hundreds of SaaS
+ * tools, and getting its URL and header shape right by hand is the fiddly
+ * part — there is no Composio-specific code anywhere, it is an `http` MCP
+ * server like any other.
+ */
 const EXAMPLES: {
   label: string;
   slug: string;
@@ -45,13 +53,25 @@ const EXAMPLES: {
     },
   },
   {
-    label: 'GitHub',
+    label: 'GitHub (local)',
     slug: 'github',
     transport: 'stdio',
     config: {
       command: 'npx',
       args: ['-y', '@modelcontextprotocol/server-github'],
       env: { GITHUB_PERSONAL_ACCESS_TOKEN: '' },
+    },
+  },
+  {
+    // GitHub's own hosted server. It speaks Streamable HTTP, so `http`; there
+    // is no SSE endpoint, which is why picking `sse` for GitHub never works.
+    label: 'GitHub (hosted)',
+    slug: 'github',
+    transport: 'http',
+    config: {
+      url: 'https://api.githubcopilot.com/mcp/',
+      // A personal access token, with the scopes the agent should have.
+      headers: { Authorization: 'Bearer YOUR_GITHUB_TOKEN' },
     },
   },
   {
@@ -64,7 +84,54 @@ const EXAMPLES: {
       env: {},
     },
   },
+  {
+    label: 'Composio',
+    slug: 'composio',
+    transport: 'http',
+    config: {
+      // `pnpm composio` prints this filled in, server id and all. By hand:
+      // create an MCP server in the Composio dashboard and copy its URL.
+      // `user_id` is whichever identifier you connected the accounts under.
+      url: 'https://backend.composio.dev/v3.1/mcp/YOUR_SERVER_ID?user_id=default',
+      // Composio requires this on every request; paste your Composio API key.
+      headers: { 'x-api-key': '' },
+    },
+  },
 ];
+
+/** What an empty config looks like for each family of transport. */
+const STARTER_CONFIG: Record<'stdio' | 'url', Record<string, unknown>> = {
+  stdio: { command: 'npx', args: [], env: {} },
+  url: { url: 'https://', headers: {} },
+};
+
+const familyOf = (transport: McpTransport) => (transport === 'stdio' ? 'stdio' : 'url');
+
+/**
+ * The config to show after the transport changes.
+ *
+ * stdio and the URL transports take different shapes, so a stdio config left
+ * in place under `http` can never be saved - and the only symptom used to be
+ * "Invalid integration payload". Swapping it for the right skeleton makes the
+ * required field obvious. A config already in the right shape, or one that is
+ * not valid JSON yet, is the user's work in progress and is left alone;
+ * sse <-> http share a shape, so switching between them keeps the URL.
+ */
+function configForTransport(current: string, next: McpTransport): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(current);
+  } catch {
+    return current;
+  }
+
+  if (!parsed || typeof parsed !== 'object') return current;
+
+  const shape = 'command' in parsed ? 'stdio' : 'url' in parsed ? 'url' : null;
+  if (shape === null || shape === familyOf(next)) return current;
+
+  return JSON.stringify(STARTER_CONFIG[familyOf(next)], null, 2);
+}
 
 export default function IntegrationsPage() {
   const { data: integrations, isLoading } = useIntegrations();
@@ -131,7 +198,7 @@ export default function IntegrationsPage() {
           <div className="mb-4 flex flex-wrap gap-2">
             {EXAMPLES.map((example) => (
               <Button
-                key={example.slug}
+                key={example.label}
                 type="button"
                 variant="outline"
                 size="sm"
@@ -167,7 +234,12 @@ export default function IntegrationsPage() {
                 <Select
                   id="integration-transport"
                   value={transport}
-                  onChange={(event) => setTransport(event.target.value as McpTransport)}
+                  onChange={(event) => {
+                    const next = event.target.value as McpTransport;
+                    setTransport(next);
+                    setConfig((current) => configForTransport(current, next));
+                    setConfigError(null);
+                  }}
                 >
                   <option value="stdio">stdio</option>
                   <option value="sse">sse</option>
@@ -192,6 +264,13 @@ export default function IntegrationsPage() {
                 Values in <code>env</code> and <code>headers</code> are never shown again after
                 saving.
               </p>
+              {transport === 'http' ? (
+                <p className="text-xs text-muted-foreground">
+                  Use <code>http</code> for a hosted endpoint that speaks Streamable HTTP, such as
+                  GitHub or Composio. Use <code>sse</code> only for a server that specifically
+                  offers an SSE endpoint.
+                </p>
+              ) : null}
             </div>
 
             {configError ? <p className="text-sm text-destructive">{configError}</p> : null}

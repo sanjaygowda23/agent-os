@@ -9,9 +9,23 @@
  * Step 9 builds; what is here is the live view the runtime needs to be
  * demonstrable — deltas as they arrive, tool activity, tokens and cost.
  */
-import type { Agent, RunEventData, RuntimeStreamEvent } from '@agent-os/types';
+import {
+  MAX_UPLOAD_BYTES,
+  type Agent,
+  type RunEventData,
+  type RuntimeStreamEvent,
+} from '@agent-os/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Bot, MessageSquarePlus, Sparkles, Square, User } from 'lucide-react';
+import {
+  ArrowUp,
+  Bot,
+  MessageSquarePlus,
+  Paperclip,
+  Sparkles,
+  Square,
+  User,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ApprovalQueue } from '@/components/approval-queue';
@@ -20,6 +34,12 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { agentKeys, useCancelRun, useConversation, useConversations } from '@/lib/agents';
 import { startRunStream } from '@/lib/run-stream';
+import {
+  attachmentNote,
+  formatBytes,
+  useUploadAttachment,
+  type Upload,
+} from '@/lib/uploads';
 import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
@@ -33,6 +53,7 @@ export function AgentChat({ agent }: { agent: Agent }) {
   const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const queryClient = useQueryClient();
   const cancelRun = useCancelRun();
+  const upload = useUploadAttachment();
 
   const [conversationId, setConversationId] = useState<string | null>(null);
   /**
@@ -57,8 +78,18 @@ export function AgentChat({ agent }: { agent: Agent }) {
   const [runId, setRunId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Files already in storage, waiting to be named in the next message.
+   *
+   * They are uploaded on selection rather than on send, so a slow upload
+   * happens while the question is still being typed — and so a failure is
+   * visible before the run starts, not halfway through one.
+   */
+  const [attachments, setAttachments] = useState<Upload[]>([]);
+  const [dragging, setDragging] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   /**
    * The live conversation id, for the cleanup in `send`.
@@ -107,6 +138,7 @@ export function AgentChat({ agent }: { agent: Agent }) {
     setUsage(null);
     setError(null);
     setRunId(null);
+    setAttachments([]);
   };
 
   const newChat = () => {
@@ -120,7 +152,50 @@ export function AgentChat({ agent }: { agent: Agent }) {
     setUsage(null);
     setError(null);
     setRunId(null);
+    setAttachments([]);
   };
+
+  /**
+   * Take files from the picker or a drop.
+   *
+   * Sequential rather than parallel: three at once would race for the same
+   * name, and the API picks a free one per request. A local size check first,
+   * so a 50 MB file is refused instantly instead of after the upload.
+   */
+  const addFiles = async (files: FileList | File[]) => {
+    const chosen = Array.from(files);
+    if (chosen.length === 0) return;
+
+    setError(null);
+
+    for (const file of chosen) {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        setError(
+          `${file.name} is ${formatBytes(file.size)}. Files must be under ${formatBytes(
+            MAX_UPLOAD_BYTES,
+          )}.`,
+        );
+        continue;
+      }
+
+      try {
+        const result = await upload.mutateAsync(file);
+        setAttachments((current) => [...current, result]);
+      } catch (uploadError) {
+        setError(`${file.name} could not be uploaded: ${(uploadError as Error).message}`);
+      }
+    }
+  };
+
+  /**
+   * Remove an attachment from the next message.
+   *
+   * The file stays in storage. It is already in the workspace's file area and
+   * the agent can be pointed at it later; deleting someone's upload because
+   * they changed their mind about one message would be the surprising choice.
+   */
+  const removeAttachment = (path: string) =>
+    setAttachments((current) => current.filter((entry) => entry.path !== path));
 
   const handleEvent = useCallback((event: RuntimeStreamEvent) => {
     switch (event.type) {
@@ -228,10 +303,18 @@ export function AgentChat({ agent }: { agent: Agent }) {
 
   const send = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!workspaceId || !input.trim() || running) return;
+    const typed = input.trim();
+    if (!workspaceId || running || (!typed && attachments.length === 0)) return;
 
-    const message = input.trim();
+    // The attachment paths ride along in the message itself. The agent
+    // already has file tools pointed at this workspace, so telling it where
+    // the file is turns an upload into something it can act on without a new
+    // tool or a change to the run protocol.
+    const note = attachmentNote(attachments);
+    const message = [typed, note].filter(Boolean).join('\n\n');
+
     setInput('');
+    setAttachments([]);
     setPending(message);
     setStreamed('');
     setActivity([]);
@@ -347,7 +430,33 @@ export function AgentChat({ agent }: { agent: Agent }) {
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-subtle">
+      {/*
+        Dropping onto the transcript, which is the large obvious target. The
+        dragover handler must call preventDefault or the browser navigates to
+        the file instead of letting the page have it.
+      */}
+      <div
+        onDragOver={(event) => {
+          if (running) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          // Fires for every child the pointer crosses; only the boundary of
+          // the drop zone itself should clear the highlight.
+          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+          setDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          if (!running) void addFiles(event.dataTransfer.files);
+        }}
+        className={cn(
+          'min-h-0 flex-1 space-y-5 overflow-y-auto rounded-xl border bg-card p-5 shadow-subtle transition-colors',
+          dragging ? 'border-primary bg-primary-subtle' : 'border-border',
+        )}
+      >
         {empty ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
             <span className="grid size-11 place-items-center rounded-xl border border-border bg-surface text-muted-foreground shadow-subtle">
@@ -357,6 +466,9 @@ export function AgentChat({ agent }: { agent: Agent }) {
             <p className="mt-1 max-w-xs text-sm leading-relaxed text-muted-foreground">
               Send a message and watch the agent plan, call its tools and answer. Every run is
               recorded on the Runs tab.
+            </p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Attach a file, or drop one here, and the agent can read it.
             </p>
           </div>
         ) : null}
@@ -425,40 +537,101 @@ export function AgentChat({ agent }: { agent: Agent }) {
         ) : null}
       </div>
 
-      <form onSubmit={send} className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Input
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder={running ? 'Running…' : 'Send a message'}
-            disabled={running}
-            className="h-11 pr-28"
-            aria-label="Message"
-          />
-          {usage ? (
-            <span className="tabular pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
-              {usage.totalTokens.toLocaleString()} tok · ${usage.estimatedCostUsd.toFixed(5)}
-            </span>
-          ) : null}
-        </div>
+      <form onSubmit={send} className="space-y-2">
+        {attachments.length > 0 ? (
+          <ul className="flex flex-wrap gap-1.5">
+            {attachments.map((file) => (
+              <li
+                key={file.path}
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-surface py-1 pl-2.5 pr-1 text-xs"
+              >
+                <Paperclip className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="max-w-[14rem] truncate font-medium">{file.name}</span>
+                <span className="tabular text-muted-foreground">{formatBytes(file.bytes)}</span>
+                <button
+                  type="button"
+                  onClick={() => removeAttachment(file.path)}
+                  disabled={running}
+                  aria-label={`Remove ${file.name}`}
+                  className="grid size-5 place-items-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                >
+                  <X className="size-3" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
-        {running ? (
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            className="sr-only"
+            onChange={(event) => {
+              if (event.target.files) void addFiles(event.target.files);
+              // Reset, or picking the same file twice in a row fires nothing.
+              event.target.value = '';
+            }}
+          />
           <Button
             type="button"
             variant="outline"
-            size="lg"
-            onClick={stop}
-            className="text-destructive hover:border-destructive/40 hover:bg-destructive-subtle"
+            size="icon-lg"
+            onClick={() => fileRef.current?.click()}
+            disabled={running || upload.isPending}
+            aria-label="Attach a file"
+            title="Attach a file"
           >
-            <Square className="fill-current" />
-            Stop
+            <Paperclip />
           </Button>
-        ) : (
-          <Button type="submit" size="lg" disabled={!input.trim()}>
-            <ArrowUp />
-            Send
-          </Button>
-        )}
+
+          <div className="relative flex-1">
+            <Input
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder={
+                running
+                  ? 'Running…'
+                  : upload.isPending
+                    ? 'Uploading…'
+                    : attachments.length > 0
+                      ? 'Ask something about the attached file'
+                      : 'Send a message'
+              }
+              disabled={running}
+              className="h-11 pr-28"
+              aria-label="Message"
+            />
+            {usage ? (
+              <span className="tabular pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
+                {usage.totalTokens.toLocaleString()} tok · ${usage.estimatedCostUsd.toFixed(5)}
+              </span>
+            ) : null}
+          </div>
+
+          {running ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={stop}
+              className="text-destructive hover:border-destructive/40 hover:bg-destructive-subtle"
+            >
+              <Square className="fill-current" />
+              Stop
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              size="lg"
+              disabled={(!input.trim() && attachments.length === 0) || upload.isPending}
+            >
+              <ArrowUp />
+              Send
+            </Button>
+          )}
+        </div>
       </form>
     </div>
   );
