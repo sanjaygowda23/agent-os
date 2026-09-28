@@ -23,6 +23,7 @@ import internalRoutes from './routes/internal.js';
 import memberRoutes from './routes/members.js';
 import runRoutes from './routes/runs.js';
 import taskRoutes from './routes/tasks.js';
+import uploadRoutes from './routes/uploads.js';
 import workflowRoutes from './routes/workflows.js';
 import workspaceRoutes from './routes/workspaces.js';
 
@@ -46,7 +47,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     allowedHeaders: ['content-type', 'authorization', 'x-workspace-id'],
   });
 
-  // Section 3 Phase 4: document uploads.
+  // Section 3 Phase 4: document uploads, and chat attachments.
   await app.register(multipart, {
     limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
   });
@@ -64,6 +65,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(integrationRoutes);
   await app.register(approvalRoutes);
   await app.register(taskRoutes);
+  await app.register(uploadRoutes);
   await app.register(workflowRoutes);
   // Not under /api: called by the runtime, authorised by a shared secret.
   await app.register(internalRoutes);
