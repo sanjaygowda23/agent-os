@@ -386,3 +386,45 @@ async def test_discovery_is_cached_then_invalidated(demo_server):
     provider.invalidate()
     third = await provider.discover([demo_server])
     assert third[0] is not first[0]
+
+
+async def test_a_connect_failure_reports_the_cause_not_the_task_group(monkeypatch):
+    # The transports run on anyio task groups, so a 401 from a hosted server
+    # arrives wrapped. The message should be the 401, not the wrapper.
+    import contextlib
+
+    import mcp_client
+
+    @contextlib.asynccontextmanager
+    async def failing_session(_server):
+        raise ExceptionGroup(
+            "unhandled errors in a TaskGroup", [RuntimeError("Client error '401 Unauthorized'")]
+        )
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(mcp_client, "_session", failing_session)
+
+    with pytest.raises(McpError) as caught:
+        await mcp_client.discover_tools(server("github", transport="http", config={"url": "https://x.test"}))
+
+    assert "401 Unauthorized" in str(caught.value)
+    assert "TaskGroup" not in str(caught.value)
+
+
+async def test_a_call_failure_reports_the_cause_not_the_task_group(monkeypatch):
+    import contextlib
+
+    import mcp_client
+
+    @contextlib.asynccontextmanager
+    async def failing_session(_server):
+        raise ExceptionGroup("unhandled errors in a TaskGroup", [RuntimeError("403 Forbidden")])
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(mcp_client, "_session", failing_session)
+
+    with pytest.raises(McpError) as caught:
+        await mcp_client.call_tool(server("github"), "create_or_update_file", {})
+
+    assert "403 Forbidden" in str(caught.value)
+    assert "TaskGroup" not in str(caught.value)

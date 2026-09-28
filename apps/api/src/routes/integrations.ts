@@ -20,6 +20,7 @@ import {
   type McpTransport,
 } from '@agent-os/types';
 import type { FastifyPluginAsync } from 'fastify';
+import type { ZodError } from 'zod';
 
 import { requireRole, requireWorkspace } from '../plugins/workspace-scope.js';
 import { discoverMcpServers } from '../services/agent-runtime-client.js';
@@ -77,6 +78,21 @@ function toPublic(row: typeof integrations.$inferSelect): Integration {
   return { ...row, config: redactConfig(row.config) } as Integration;
 }
 
+/**
+ * The first specific reason a payload was refused, for the message itself.
+ *
+ * The schema already says exactly what is wrong - "sse and http servers need
+ * a `url`" - but it used to sit in `details`, which the page does not show, so
+ * all anyone saw was "Invalid integration payload."
+ */
+function invalidPayloadMessage(error: ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return 'Invalid integration payload.';
+
+  const field = issue.path.join('.');
+  return field && issue.code !== 'custom' ? `${field}: ${issue.message}` : issue.message;
+}
+
 const integrationRoutes: FastifyPluginAsync = async (app) => {
   app.get('/api/integrations', { preHandler: requireWorkspace }, async (request) => {
     const rows = await getDatabase()
@@ -94,7 +110,7 @@ const integrationRoutes: FastifyPluginAsync = async (app) => {
       return reply.status(400).send({
         error: {
           code: 'invalid_body',
-          message: 'Invalid integration payload.',
+          message: invalidPayloadMessage(parsed.error),
           details: parsed.error.flatten(),
         },
       });
@@ -143,7 +159,7 @@ const integrationRoutes: FastifyPluginAsync = async (app) => {
         return reply.status(400).send({
           error: {
             code: 'invalid_body',
-            message: 'Invalid integration payload.',
+            message: invalidPayloadMessage(parsed.error),
             details: parsed.error.flatten(),
           },
         });

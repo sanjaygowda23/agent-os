@@ -23,6 +23,7 @@ from typing import Any, AsyncIterator, Literal
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.sse import sse_client
 from mcp.client.stdio import stdio_client
+from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -116,10 +117,38 @@ async def _session(server: McpServerConfig) -> AsyncIterator[ClientSession]:
 
     headers = dict(server.config.get("headers") or {})
 
+    if server.transport == "http":
+        # Streamable HTTP, which is what a hosted MCP endpoint speaks -
+        # Composio's https://backend.composio.dev/v3/mcp/... among them.
+        # This used to fall through to the SSE client below, so every "http"
+        # integration was talking the wrong protocol and failing at connect.
+        #
+        # Headers go on the httpx client rather than the transport: in SDK 2.x
+        # that is the only way through, and it is how an API key reaches a
+        # hosted server (Composio wants `x-api-key`).
+        async with create_mcp_http_client(headers=headers or None) as http_client:
+            async with streamable_http_client(url, http_client=http_client) as (read, write):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    yield session
+        return
+
     async with sse_client(url, headers=headers or None) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             yield session
+
+
+def _root_cause(error: BaseException) -> BaseException:
+    """The failure inside an exception group, which is the one worth reading.
+
+    The MCP transports run on anyio task groups, so a plain 401 from a hosted
+    server arrives wrapped as "unhandled errors in a TaskGroup (1
+    sub-exception)" - true, and useless to someone looking at a Test button.
+    """
+    while isinstance(error, BaseExceptionGroup) and error.exceptions:
+        error = error.exceptions[0]
+    return error
 
 
 async def discover_tools(server: McpServerConfig) -> list[McpToolSpec]:
@@ -130,8 +159,9 @@ async def discover_tools(server: McpServerConfig) -> list[McpToolSpec]:
     except McpError:
         raise
     except Exception as error:  # noqa: BLE001 - any transport failure
-        logger.warning("MCP discovery failed for %s: %s", server.describe(), error)
-        raise McpError(f"Could not connect to '{server.slug}': {error}") from error
+        cause = _root_cause(error)
+        logger.warning("MCP discovery failed for %s: %s", server.describe(), cause)
+        raise McpError(f"Could not connect to '{server.slug}': {cause}") from error
 
     specs: list[McpToolSpec] = []
 
@@ -193,7 +223,9 @@ async def call_tool(server: McpServerConfig, tool_name: str, arguments: dict) ->
     except McpError:
         raise
     except Exception as error:  # noqa: BLE001 - any transport failure
-        raise McpError(f"Call to '{tool_name}' on '{server.slug}' failed: {error}") from error
+        cause = _root_cause(error)
+        logger.warning("MCP call %s on %s failed: %r", tool_name, server.describe(), cause)
+        raise McpError(f"Call to '{tool_name}' on '{server.slug}' failed: {cause}") from error
 
     rendered = render_content(getattr(result, "content", None))
 

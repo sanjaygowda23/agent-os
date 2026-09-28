@@ -13,6 +13,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "db:migrate": "pnpm --filter @agent-os/database migrate",
+    "db:test:create": "docker exec agent-os-postgres psql -U agentos -d postgres -c \"DROP DATABASE IF EXISTS agentos_test\" -c \"CREATE DATABASE agentos_test\"",
+    "composio": "node scripts/composio-mcp.mjs",
     "docker:up": "docker compose -f infrastructure/docker/docker-compose.yml up -d",
     "docker:down": "docker compose -f infrastructure/docker/docker-compose.yml down",
     "docker:logs": "docker compose -f infrastructure/docker/docker-compose.yml logs -f"
