@@ -2,10 +2,16 @@
 
 Roadmap Section 7: "Never expose unrestricted host access to an agent."
 
-Every file tool resolves its paths through `resolve_path`, which confines them
-to `<tools_data_dir>/<workspace_id>`. The workspace segment also keeps the
+This is the local half of tools/storage.py: `resolve_path` confines a path to
+`<tools_data_dir>/<workspace_id>`. The workspace segment also keeps the
 Section 10 tenant boundary intact on disk, not just in SQL - one workspace's
 agent cannot read another's files.
+
+Tools no longer call this directly. They go through tools/storage.py, which
+validates the key and then hands it either here or to an S3-compatible
+bucket, depending on STORAGE_BACKEND. Everything below therefore applies to
+the local backend only; the bucket's equivalent is a `<workspace_id>/` key
+prefix, and the shared string rules live in `storage.normalise_key`.
 
 See docs/decisions/0007-file-sandbox-root.md.
 """

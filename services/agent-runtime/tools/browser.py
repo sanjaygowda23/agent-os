@@ -34,7 +34,8 @@ from urllib.parse import urlparse
 from config import Settings, get_settings
 from schemas import ToolPermissions
 from tools.base import AgentTool, ToolContext, ToolError
-from tools.sandbox import SandboxError, resolve_path, to_relative
+from tools.sandbox import SandboxError
+from tools.storage import get_storage, normalise_key
 from tools.url_fetch import assert_url_allowed
 
 logger = logging.getLogger(__name__)
@@ -471,21 +472,25 @@ class BrowserScreenshotTool(_BrowserTool):
         # Goes through the Step 3 sandbox like any other file write, so a
         # crafted filename cannot escape the workspace.
         try:
-            target = resolve_path(context.workspace_id, f"{SCREENSHOT_DIR}/{raw_name}")
+            key = normalise_key(f"{SCREENSHOT_DIR}/{raw_name}")
         except SandboxError as error:
             raise ToolError(str(error)) from error
 
-        target.parent.mkdir(parents=True, exist_ok=True)
-
+        # Captured to memory rather than to a path: Playwright can only write
+        # to a local file, and on the S3 backend there is no local file to
+        # write to. A screenshot is bounded by the viewport, so holding one
+        # in memory is fine.
         try:
-            await page.screenshot(path=str(target), full_page=bool(input.get("full_page")))
+            payload = await page.screenshot(full_page=bool(input.get("full_page")))
         except Exception as error:  # noqa: BLE001
             raise ToolError(f"Could not capture a screenshot: {error}") from error
 
+        written = get_storage().write(context.workspace_id, key, payload)
+
         return {
             **await self._describe(page),
-            "path": to_relative(context.workspace_id, target),
-            "bytes": target.stat().st_size,
+            "path": key,
+            "bytes": written,
         }
 
 

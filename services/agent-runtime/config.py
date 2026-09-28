@@ -109,6 +109,26 @@ class Settings(BaseSettings):
     # <tools_data_dir>/<workspace_id>. See decisions/0007.
     tools_data_dir: str = str(REPO_ROOT / ".data" / "workspaces")
 
+    # --- Object storage (Section 8) ---------------------------------------
+
+    # "local" keeps files under tools_data_dir, which needs no credentials and
+    # is what the tests run against. "s3" sends them to any S3-compatible
+    # bucket - Backblaze B2, Cloudflare R2, MinIO, AWS - so moving to object
+    # storage is a URL and a pair of keys rather than a code change.
+    storage_backend: str = "local"
+    s3_bucket: str = ""
+    # Backblaze B2: https://s3.<region>.backblazeb2.com
+    s3_endpoint: str = ""
+    s3_region: str = "us-east-005"
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    # Keys are <s3_prefix>/<workspace_id>/<path>, so one bucket can be shared
+    # with something else without the two colliding.
+    s3_prefix: str = "workspaces"
+    # B2, R2 and MinIO address buckets by path; virtual-host style would make
+    # the bucket a subdomain, which those endpoints do not serve.
+    s3_force_path_style: bool = True
+
     # Web search provider. "duckduckgo" needs no key; "tavily" and "brave" do.
     search_provider: str = "duckduckgo"
     search_api_key: str = ""

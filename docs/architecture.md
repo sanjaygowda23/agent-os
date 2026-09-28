@@ -134,7 +134,8 @@ Cost is kept at full precision through a run and rounded once, on the way into `
 |---|---|
 | Tool interface | `tools/base.py` |
 | Timeout, retry, allow/deny, approval gating | `tools/registry.py` |
-| Path containment | `tools/sandbox.py` |
+| Key validation, and where files actually live | `tools/storage.py` |
+| Path containment, local backend | `tools/sandbox.py` |
 | The nine tools | `tools/{web_search,url_fetch,files,calculator,data,code_exec}.py` |
 | Catalogue → UI | runtime `GET /tools` → API `GET /api/tools` |
 
@@ -273,7 +274,7 @@ Five tools (Section 3 Phase 5): `browser_open`, `browser_click`, `browser_type`,
 
 **How long it lives** — the session is torn down when the run's stream ends, whatever the outcome, plus an idle reclaim and a cap on concurrent sessions. A failed run would otherwise leak a Chromium process.
 
-Screenshots go into the Step 3 workspace sandbox and come back as a path; the filename is resolved through `resolve_path`, so it cannot escape.
+Screenshots go into the Step 3 workspace file area and come back as a path; the filename is validated by `tools/storage.py`, so it cannot escape. The capture is taken to memory rather than to a path, because on the S3 backend there is no local file to write to.
 
 ### Costs
 
@@ -311,7 +312,9 @@ The gate sits in `ToolRegistry.execute`, **before** the tool runs, in the policy
 
 ### Artifacts
 
-`create_artifact` writes a Markdown report, CSV, JSON, text or PDF into the workspace sandbox and registers it, so it outlives the conversation and can be downloaded. This is where Section 11's demo ends.
+`create_artifact` writes a Markdown report, CSV, JSON, text or PDF into the workspace file area and registers it, so it outlives the conversation and can be downloaded. This is where Section 11's demo ends.
+
+`artifacts.storagePath` holds a workspace-relative **key**, not a filesystem path, so the same row addresses the file whether storage is a directory or an S3 bucket. See ADR 0018.
 
 ### Scheduled tasks
 

@@ -40,6 +40,23 @@ export const REPO_ROOT = findRepoRoot();
 // A real environment variable always wins; the file only fills the gaps.
 loadDotenv({ path: join(REPO_ROOT, '.env') });
 
+/**
+ * An env var holding a boolean.
+ *
+ * `z.coerce.boolean()` is wrong here: it applies JavaScript truthiness, and
+ * the string "false" is truthy, so a variable set to `false` would read as
+ * `true`. Only the words below count as false.
+ */
+const envBoolean = (fallback: boolean) =>
+  z
+    .string()
+    .optional()
+    .transform((value) =>
+      value === undefined || value.trim() === ''
+        ? fallback
+        : !['false', '0', 'no', 'off'].includes(value.trim().toLowerCase()),
+    );
+
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 
@@ -67,6 +84,40 @@ const serverEnvSchema = z.object({
 
   // Queue (Section 8: Redis + BullMQ / Section 13: Upstash free tier)
   REDIS_URL: z.string().url().default('redis://localhost:6379'),
+
+  // Object storage (Section 8). "local" keeps files under TOOLS_DATA_DIR,
+  // which needs no credentials and is what the tests run against; "s3" sends
+  // them to any S3-compatible bucket — Backblaze B2, Cloudflare R2, MinIO,
+  // AWS. Both halves of the stack read these same names, so the Node API and
+  // the Python runtime cannot end up pointed at different buckets.
+  STORAGE_BACKEND: z.enum(['local', 's3']).default('local'),
+  TOOLS_DATA_DIR: z.string().default('./.data/workspaces'),
+  S3_BUCKET: z.string().default(''),
+  // Backblaze B2: https://s3.<region>.backblazeb2.com
+  S3_ENDPOINT: z.string().default(''),
+  S3_REGION: z.string().default('us-east-005'),
+  S3_ACCESS_KEY_ID: z.string().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().default(''),
+  // Keys are <S3_PREFIX>/<workspace_id>/<path>.
+  S3_PREFIX: z.string().default('workspaces'),
+  // B2, R2 and MinIO address buckets by path; virtual-host style would make
+  // the bucket a subdomain, which those endpoints do not serve.
+  S3_FORCE_PATH_STYLE: envBoolean(true),
+}).superRefine((env, ctx) => {
+  // Caught at boot rather than at the first download: a bucket-less "s3"
+  // backend fails on whichever request happens to touch a file first, which
+  // is a confusing way to learn that a variable is missing.
+  if (env.STORAGE_BACKEND !== 's3') return;
+
+  for (const key of ['S3_BUCKET', 'S3_ENDPOINT', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
+    if (!env[key]) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: `Required when STORAGE_BACKEND is "s3".`,
+      });
+    }
+  }
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

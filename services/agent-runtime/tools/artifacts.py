@@ -5,10 +5,15 @@ An artifact is a file a run produced that outlives it — the thing the Section
 11 demo ends with ("PDF Generator -> Artifact"). Three formats cover what the
 roadmap names: a Markdown/text report, a CSV, and a PDF.
 
-The file is written into the Step 3 workspace sandbox, then registered with
-the control plane so it appears in the UI and survives the conversation. The
+The file is written through tools/storage.py - the workspace directory, or
+an S3-compatible bucket, whichever is configured - then registered with the
+control plane so it appears in the UI and survives the conversation. The
 runtime holds no database (ADR 0005), so registration goes through the
 internal endpoints like every other write.
+
+`storage_path` in that registration is the workspace-relative key, which
+means the same value addresses the file on either backend and the API can
+read it back without knowing which one wrote it.
 """
 
 from __future__ import annotations
@@ -25,7 +30,8 @@ import httpx
 from config import get_settings
 from schemas import ToolPermissions
 from tools.base import AgentTool, ToolContext, ToolError
-from tools.sandbox import SandboxError, resolve_path, to_relative
+from tools.sandbox import SandboxError
+from tools.storage import get_storage, normalise_key
 
 logger = logging.getLogger(__name__)
 
@@ -256,20 +262,21 @@ class CreateArtifactTool(AgentTool):
         filename = f"{name}{EXTENSIONS[fmt]}"
 
         try:
-            target = resolve_path(context.workspace_id, f"{ARTIFACT_DIR}/{filename}")
+            relative = normalise_key(f"{ARTIFACT_DIR}/{filename}")
         except SandboxError as error:
             raise ToolError(str(error)) from error
 
-        target.parent.mkdir(parents=True, exist_ok=True)
-
         if fmt == "pdf":
             payload = render_pdf(str(input.get("title") or name), body_text)
-            target.write_bytes(payload)
         else:
-            target.write_text(body_text, encoding="utf-8")
+            payload = body_text.encode("utf-8")
 
-        relative = to_relative(context.workspace_id, target)
-        byte_size = target.stat().st_size
+        try:
+            byte_size = get_storage().write(context.workspace_id, relative, payload)
+        except SandboxError as error:
+            raise ToolError(str(error)) from error
+        except OSError as error:
+            raise ToolError(f"Could not save the artifact: {error}") from error
 
         artifact_id = await self._register(
             context=context,

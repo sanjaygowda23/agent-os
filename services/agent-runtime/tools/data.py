@@ -17,7 +17,8 @@ from typing import Any
 
 from schemas import ToolPermissions
 from tools.base import AgentTool, ToolContext, ToolError
-from tools.sandbox import SandboxError, resolve_path
+from tools.sandbox import SandboxError
+from tools.storage import get_storage, normalise_key
 
 MAX_ROWS = 10_000
 MAX_RETURNED_ROWS = 200
@@ -173,19 +174,19 @@ class DataProcessingTool(AgentTool):
             raise ToolError("Provide either `path` or `content`.")
 
         try:
-            resolved = resolve_path(context.workspace_id, path)
+            key = normalise_key(path)
+            raw = get_storage().read(context.workspace_id, key)
         except SandboxError as error:
             raise ToolError(str(error)) from error
-
-        if not resolved.is_file():
-            raise ToolError("File not found.")
+        except (FileNotFoundError, IsADirectoryError) as error:
+            raise ToolError("File not found.") from error
 
         # Infer the format from the extension when the caller did not say.
-        if not input.get("format") and resolved.suffix.lower() == ".json":
+        if not input.get("format") and key.lower().endswith(".json"):
             fmt = "json"
 
         try:
-            text = resolved.read_text(encoding="utf-8")
+            text = raw.decode("utf-8")
         except UnicodeDecodeError as error:
             raise ToolError("File is not UTF-8 text.") from error
 

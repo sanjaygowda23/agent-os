@@ -51,6 +51,62 @@ pip install -e ".[dev]"
 playwright install chromium   # only if you want the browser tools
 ```
 
+## Optional: object storage
+
+Files an agent writes, and files you attach in chat, go to `.data/workspaces`
+by default. That is fine on one machine. To put them in a bucket instead, set
+`STORAGE_BACKEND=s3` and fill in the `S3_*` block in `.env`.
+
+Any S3-compatible provider works — the endpoint and the keys are the only
+difference between them. For Backblaze B2:
+
+1. **Buckets → Create a Bucket**, private. Note the *Endpoint* shown on it,
+   e.g. `s3.us-west-004.backblazeb2.com`; the middle segment is the region.
+2. **Application Keys → Add a New Application Key**, scoped to that bucket,
+   with read and write. The `applicationKey` is shown once.
+3. In `.env`:
+
+```bash
+STORAGE_BACKEND=s3
+S3_BUCKET=your-bucket
+S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+S3_REGION=us-west-004
+S3_ACCESS_KEY_ID=<keyID>
+S3_SECRET_ACCESS_KEY=<applicationKey>
+```
+
+Both the API and the Python runtime read these, so they cannot end up pointed
+at different buckets. With `STORAGE_BACKEND=s3` and any of the four missing,
+the API refuses to start rather than failing on the first download.
+
+Switching an existing install does **not** move the files already in
+`.data/workspaces`. Copy them up yourself if you want them; the database rows
+stay valid either way, because they store keys rather than paths. See
+[ADR 0018](./decisions/0018-object-storage-behind-one-seam.md).
+
+## Optional: Composio
+
+Composio fronts hundreds of SaaS tools behind one hosted MCP endpoint. There
+is no Composio-specific code here — it is an `http` MCP server like any other
+— but you need a server id from their dashboard as well as the API key.
+
+```bash
+# 1. Put the key in .env
+COMPOSIO_API_KEY=...
+
+# 2. Print the config to paste
+pnpm composio
+```
+
+That lists the MCP servers on your account and prints the JSON for
+**Integrations → Composio**. If it reports none, create one in the Composio
+dashboard (MCP → new server), choose the apps the agent should reach, and run
+it again. `--user <id>` picks which Composio user's connected accounts the
+server acts for; `--raw` dumps the API responses.
+
+Paste the config, Save, and press **Test**. The tools then appear on the Tools
+page and can be assigned to an agent from its Tools tab.
+
 ## Every time
 
 ### 1. Database and queue

@@ -21,6 +21,10 @@ dependencies = [
     "playwright>=1.49.0",
     # Section 3 Phase 7: PDF artifacts.
     "fpdf2>=2.8.1",
+    # Section 8 object storage. boto3 talks to any S3-compatible endpoint -
+    # Backblaze B2, Cloudflare R2, MinIO, AWS - so the backend is a URL and a
+    # pair of keys rather than a code change.
+    "boto3>=1.35.0",
 ]
 
 [project.optional-dependencies]

@@ -269,7 +269,9 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
 
       if (!membership) return reply.status(404).send(notFound);
 
-      const { readArtifact } = await import('../services/artifact-storage.js');
+      const { ArtifactMissingError, readArtifact } = await import(
+        '../services/workspace-storage.js'
+      );
 
       try {
         const body = await readArtifact(artifact.workspaceId, artifact.storagePath);
@@ -283,10 +285,23 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
         );
       } catch (error) {
         request.log.error({ err: error }, 'artifact read failed');
-        return reply.status(410).send({
+
+        // 410 says the file is gone for good, and only a genuinely absent
+        // object means that. An unreachable bucket is a retryable failure on
+        // our side, and telling the user their file is gone would be a lie.
+        if (error instanceof ArtifactMissingError) {
+          return reply.status(410).send({
+            error: {
+              code: 'artifact_missing',
+              message: 'The file backing this artifact is no longer available.',
+            },
+          });
+        }
+
+        return reply.status(502).send({
           error: {
-            code: 'artifact_missing',
-            message: 'The file backing this artifact is no longer available.',
+            code: 'artifact_unavailable',
+            message: 'Storage could not be reached. Try again in a moment.',
           },
         });
       }
