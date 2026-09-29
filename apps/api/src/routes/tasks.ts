@@ -269,9 +269,8 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
 
       if (!membership) return reply.status(404).send(notFound);
 
-      const { ArtifactMissingError, readArtifact } = await import(
-        '../services/workspace-storage.js'
-      );
+      const { ArtifactMissingError, readArtifact } =
+        await import('../services/workspace-storage.js');
 
       try {
         const body = await readArtifact(artifact.workspaceId, artifact.storagePath);
@@ -312,14 +311,24 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
     '/api/artifacts/:artifactId',
     { preHandler: requireRole('member') },
     async (request, reply) => {
-      await getDatabase()
+      const workspaceId = request.workspace!.id;
+      const [deleted] = await getDatabase()
         .delete(artifacts)
         .where(
-          and(
-            eq(artifacts.id, request.params.artifactId),
-            eq(artifacts.workspaceId, request.workspace!.id),
-          ),
+          and(eq(artifacts.id, request.params.artifactId), eq(artifacts.workspaceId, workspaceId)),
+        )
+        .returning({ storagePath: artifacts.storagePath });
+
+      // The file goes too. It used to stay in storage - on S3, a paid-for
+      // object nothing pointed at any more. The row is already gone, so a
+      // storage failure here is logged rather than reported: retrying the
+      // delete would find no row, and the user's intent has been carried out.
+      if (deleted) {
+        const { deleteWorkspaceFile } = await import('../services/workspace-storage.js');
+        await deleteWorkspaceFile(workspaceId, deleted.storagePath).catch((error: unknown) =>
+          request.log.warn({ err: error }, 'artifact file could not be removed from storage'),
         );
+      }
 
       return reply.status(204).send();
     },

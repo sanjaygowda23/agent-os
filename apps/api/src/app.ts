@@ -17,6 +17,7 @@ import agentRoutes from './routes/agents.js';
 import approvalRoutes, { internalApprovalRoutes } from './routes/approvals.js';
 import conversationRoutes from './routes/conversations.js';
 import documentRoutes from './routes/documents.js';
+import fileRoutes from './routes/files.js';
 import healthRoutes from './routes/health.js';
 import integrationRoutes from './routes/integrations.js';
 import internalRoutes from './routes/internal.js';
@@ -35,7 +36,10 @@ export async function buildApp(): Promise<FastifyInstance> {
       level: env.NODE_ENV === 'production' ? 'info' : 'debug',
       transport:
         env.NODE_ENV === 'development'
-          ? { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname' } }
+          ? {
+              target: 'pino-pretty',
+              options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname' },
+            }
           : undefined,
     },
     trustProxy: true,
@@ -66,6 +70,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(approvalRoutes);
   await app.register(taskRoutes);
   await app.register(uploadRoutes);
+  await app.register(fileRoutes);
   await app.register(workflowRoutes);
   // Not under /api: called by the runtime, authorised by a shared secret.
   await app.register(internalRoutes);

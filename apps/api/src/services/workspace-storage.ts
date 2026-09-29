@@ -19,19 +19,29 @@
  */
 import { getServerEnv, REPO_ROOT } from '@agent-os/config';
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, resolve, sep } from 'node:path';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 /** A stored artifact that is no longer where the database says it is. */
 export class ArtifactMissingError extends Error {
   constructor(storagePath: string) {
     super(`Artifact not found in storage: ${storagePath}`);
     this.name = 'ArtifactMissingError';
+  }
+}
+
+/** A path that is empty, absolute, or climbs out of the workspace. */
+export class InvalidStoragePathError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidStoragePathError';
   }
 }
 
@@ -50,13 +60,13 @@ function normaliseKey(storagePath: string): string {
 
   for (const segment of segments) {
     if (segment === '' || segment === '.') continue;
-    if (segment === '..') throw new Error('Artifact path escapes the workspace.');
+    if (segment === '..') throw new InvalidStoragePathError('Path escapes the workspace.');
     parts.push(segment);
   }
 
-  if (parts.length === 0) throw new Error('Artifact path is empty.');
+  if (parts.length === 0) throw new InvalidStoragePathError('Path is empty.');
   if (/^[a-zA-Z]:/.test(storagePath) || /^[/\\]{1,2}/.test(storagePath)) {
-    throw new Error('Artifact path escapes the workspace.');
+    throw new InvalidStoragePathError('Path escapes the workspace.');
   }
 
   return parts.join('/');
@@ -143,7 +153,7 @@ function localPath(workspaceId: string, key: string): string {
   const target = resolve(root, key);
 
   if (target !== root && !target.startsWith(root + sep)) {
-    throw new Error('Artifact path escapes the workspace.');
+    throw new InvalidStoragePathError('Path escapes the workspace.');
   }
 
   return target;
@@ -235,4 +245,97 @@ export async function writeWorkspaceFile(
   await writeFile(target, body);
 
   return { path: key, bytes: body.byteLength };
+}
+
+/** One file in a workspace's file area. */
+export interface WorkspaceFile {
+  /** Workspace-relative, the same key the agent's file tools use. */
+  path: string;
+  bytes: number;
+  modifiedAt: string | null;
+}
+
+/**
+ * Every file in a workspace, capped at `limit`.
+ *
+ * On S3 a "directory" is only a key prefix, so both backends report flat keys
+ * and leave grouping to whoever displays them. `truncated` says the cap was
+ * hit, so a caller never mistakes a partial list for the whole thing.
+ */
+export async function listWorkspaceFiles(
+  workspaceId: string,
+  limit = 1000,
+): Promise<{ files: WorkspaceFile[]; truncated: boolean }> {
+  const env = getServerEnv();
+  const files: WorkspaceFile[] = [];
+
+  if (env.STORAGE_BACKEND === 's3') {
+    // `<S3_PREFIX>/<workspace>/`, stripped from each key to give the path.
+    const prefix = `${bucketKey(workspaceId, '')}/`;
+    let token: string | undefined;
+
+    do {
+      const page = await s3().send(
+        new ListObjectsV2Command({
+          Bucket: env.S3_BUCKET,
+          Prefix: prefix,
+          ContinuationToken: token,
+          MaxKeys: Math.min(1000, limit + 1 - files.length),
+        }),
+      );
+
+      for (const item of page.Contents ?? []) {
+        if (!item.Key || item.Key.endsWith('/')) continue;
+        files.push({
+          path: item.Key.slice(prefix.length),
+          bytes: item.Size ?? 0,
+          modifiedAt: item.LastModified?.toISOString() ?? null,
+        });
+      }
+
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token && files.length <= limit);
+  } else {
+    const root = workspaceRoot(workspaceId);
+    const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(
+      (error: NodeJS.ErrnoException) => {
+        // A workspace nothing has written to yet has no directory at all.
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      },
+    );
+
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const full = resolve(entry.parentPath ?? root, entry.name);
+      const info = await stat(full);
+      files.push({
+        path: relative(root, full).split(sep).join('/'),
+        bytes: info.size,
+        modifiedAt: info.mtime.toISOString(),
+      });
+      if (files.length > limit) break;
+    }
+  }
+
+  files.sort((a, b) => a.path.localeCompare(b.path));
+  return { files: files.slice(0, limit), truncated: files.length > limit };
+}
+
+/**
+ * Remove one file. Deleting something already gone is not an error: the
+ * caller wanted it absent, and it is.
+ */
+export async function deleteWorkspaceFile(workspaceId: string, storagePath: string): Promise<void> {
+  const env = getServerEnv();
+  const key = normaliseKey(storagePath);
+
+  if (env.STORAGE_BACKEND === 's3') {
+    await s3().send(
+      new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: bucketKey(workspaceId, key) }),
+    );
+    return;
+  }
+
+  await rm(localPath(workspaceId, key), { force: true });
 }
