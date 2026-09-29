@@ -110,6 +110,51 @@ export function useUpdateAgent(agentId: string) {
   });
 }
 
+/**
+ * Delete an agent.
+ *
+ * The database cascades: its conversations, runs, tasks and tool policy go
+ * with it, so every list that shows any of those is refreshed, not just the
+ * agents list.
+ */
+export function useDeleteAgent() {
+  const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (agentId: string) =>
+      apiFetch<void>(`/api/agents/${agentId}`, { method: 'DELETE', workspaceId }),
+    onSuccess: (_data, agentId) => {
+      // Not the deleted agent's own detail query: the page showing it is
+      // still mounted until the caller navigates away, and refetching would
+      // flash a 404 on the way out.
+      queryClient.removeQueries({ queryKey: agentKeys.detail(workspaceId, agentId), exact: true });
+      for (const key of ['agents', 'conversations', 'runs', 'tasks']) {
+        void queryClient.invalidateQueries({
+          queryKey: [key, workspaceId],
+          predicate: (query) => query.queryKey[2] !== agentId,
+        });
+      }
+    },
+  });
+}
+
+/** Delete a conversation and its messages. Its runs stay, unlinked. */
+export function useDeleteConversation() {
+  const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (conversationId: string) =>
+      apiFetch<void>(`/api/conversations/${conversationId}`, { method: 'DELETE', workspaceId }),
+    onSuccess: (_data, conversationId) => {
+      // Every agent's list and the all-agents list share this prefix.
+      void queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] });
+      queryClient.removeQueries({ queryKey: agentKeys.conversation(workspaceId, conversationId) });
+    },
+  });
+}
+
 export function useUpsertAgentTool(agentId: string) {
   const workspaceId = useWorkspaceId();
   const queryClient = useQueryClient();

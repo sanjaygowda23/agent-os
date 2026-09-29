@@ -1,13 +1,7 @@
 'use client';
 
 /** React Query hooks for approvals, tasks and artifacts (Section 3 Phase 7). */
-import type {
-  Approval,
-  Artifact,
-  CreateTaskInput,
-  Task,
-  UpdateTaskInput,
-} from '@agent-os/types';
+import type { Approval, Artifact, CreateTaskInput, Task, UpdateTaskInput } from '@agent-os/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiFetch } from './api';
@@ -132,6 +126,19 @@ export function useArtifacts() {
     enabled: Boolean(workspaceId),
     queryFn: () => apiFetch<{ artifacts: Artifact[] }>('/api/artifacts', { workspaceId }),
     select: (data) => data.artifacts,
+  });
+}
+
+export function useDeleteArtifact() {
+  const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<void>(`/api/artifacts/${id}`, { method: 'DELETE', workspaceId }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: opsKeys.artifacts(workspaceId) });
+    },
   });
 }
 

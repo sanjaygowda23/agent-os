@@ -4,7 +4,13 @@
  * React Query hooks for workspaces (roadmap Section 8: React Query for server
  * state).
  */
-import type { CreateWorkspaceInput, WorkspaceWithRole } from '@agent-os/types';
+import type {
+  AddMemberInput,
+  CreateWorkspaceInput,
+  WorkspaceMemberWithUser,
+  WorkspaceRole,
+  WorkspaceWithRole,
+} from '@agent-os/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiFetch } from './api';
@@ -45,5 +51,70 @@ export function useCurrentWorkspace(workspaceId: string | null) {
     queryFn: () =>
       apiFetch<{ workspace: WorkspaceWithRole }>('/api/workspaces/current', { workspaceId }),
     select: (data) => data.workspace,
+  });
+}
+
+export function useMembers(workspaceId: string | null) {
+  return useQuery({
+    queryKey: workspaceKeys.members(workspaceId),
+    enabled: Boolean(workspaceId),
+    queryFn: () =>
+      apiFetch<{ members: WorkspaceMemberWithUser[] }>('/api/workspaces/current/members', {
+        workspaceId,
+      }),
+    select: (data) => data.members,
+  });
+}
+
+/**
+ * Add someone who already has an account.
+ *
+ * There is no invitation flow: the API looks the email up and refuses one
+ * that has not signed up, with a message saying so.
+ */
+export function useAddMember(workspaceId: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: AddMemberInput) =>
+      apiFetch<{ member: WorkspaceMemberWithUser }>('/api/workspaces/current/members', {
+        method: 'POST',
+        body: input,
+        workspaceId,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: workspaceKeys.members(workspaceId) });
+    },
+  });
+}
+
+export function useUpdateMemberRole(workspaceId: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ memberId, role }: { memberId: string; role: Exclude<WorkspaceRole, 'owner'> }) =>
+      apiFetch<unknown>(`/api/workspaces/current/members/${memberId}`, {
+        method: 'PATCH',
+        body: { role },
+        workspaceId,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: workspaceKeys.members(workspaceId) });
+    },
+  });
+}
+
+export function useRemoveMember(workspaceId: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (memberId: string) =>
+      apiFetch<void>(`/api/workspaces/current/members/${memberId}`, {
+        method: 'DELETE',
+        workspaceId,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: workspaceKeys.members(workspaceId) });
+    },
   });
 }
