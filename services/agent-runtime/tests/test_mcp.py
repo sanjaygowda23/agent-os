@@ -69,6 +69,39 @@ def test_lookup_verbs_infer_read(name):
     assert infer_mode(name, "") == "read"
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        # Posts a comment: missed entirely by the old substring list.
+        "add_issue_comment",
+        "fork_repository",
+        "merge_pull_request",
+        "GMAIL_SEND_EMAIL",
+        "GMAIL_CREATE_EMAIL_DRAFT",
+        "CODEINTERPRETER_EXECUTE_CODE",
+        "createIssue",
+        "get_or_create_label",
+    ],
+)
+def test_real_write_tools_infer_write(name):
+    assert infer_mode(name, "") == "write"
+
+
+@pytest.mark.parametrize(
+    ("name", "description"),
+    [
+        # "commits" contains "commit"; as a substring it made this a write.
+        ("list_commits", "Get list of commits of a branch in a GitHub repository"),
+        ("HACKERNEWS_GET_TOP_STORIES", "Get the ids of the top stories"),
+        ("COMPOSIO_SEARCH_FETCH_URL_CONTENT", "Fetch the content of a URL"),
+        ("search_issues", "Search for issues and pull requests"),
+        ("get_pull_request_status", "Get the combined status of all status checks"),
+    ],
+)
+def test_real_read_tools_infer_read(name, description):
+    assert infer_mode(name, description) == "read"
+
+
 def test_the_description_is_considered_too():
     """A blandly named tool that says it deletes things is a write tool."""
     assert infer_mode("handle", "Deletes the selected records permanently") == "write"
@@ -318,8 +351,12 @@ async def test_discovers_and_calls_a_real_server(demo_server):
 
     by_name = {tool.name: tool for tool in discovered}
 
-    # Section 7: the destructive tool is classified as a write by default.
-    assert by_name["mcp__demo__add"].default_permissions.mode == "read"
+    # Section 7: the destructive tool is classified as a write by default. So
+    # is `add`: it only sums two numbers here, but "add" is also add_comment,
+    # add_label, add_member - and when the name cannot tell them apart, the
+    # cautious answer is write. A false write costs an approval; a false read
+    # lets a tool that changes things run unchecked.
+    assert by_name["mcp__demo__add"].default_permissions.mode == "write"
     assert by_name["mcp__demo__delete_everything"].default_permissions.mode == "write"
 
     # The discovered schema is real, not the empty fallback - without it the
@@ -331,7 +368,7 @@ async def test_discovers_and_calls_a_real_server(demo_server):
     registry = build_default_registry().with_tools(discovered)
     result = await registry.execute(
         definition=ToolDefinition(
-            name="mcp__demo__add", permissions=ToolPermissions(mode="read"), timeout_ms=30_000
+            name="mcp__demo__add", permissions=ToolPermissions(mode="write"), timeout_ms=30_000
         ),
         arguments={"a": 2, "b": 3},
         context=context(),

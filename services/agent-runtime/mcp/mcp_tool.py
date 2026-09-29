@@ -11,6 +11,7 @@ layer - which is exactly what Section 4 asks for.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from mcp_client import McpError, McpServerConfig, McpToolSpec, call_tool
@@ -20,28 +21,45 @@ from tools.base import AgentTool, ToolContext, ToolError
 # MCP gives no machine-readable read/write signal, so a name-based heuristic
 # decides the default. It is only a *default* - an operator sets the real
 # policy per agent in `agent_tools`, and the registry enforces that.
-_WRITE_HINTS = (
-    "write",
-    "create",
-    "update",
-    "delete",
-    "remove",
-    "insert",
-    "drop",
-    "execute",
-    "run",
-    "send",
-    "post",
-    "put",
-    "patch",
-    "publish",
-    "merge",
-    "push",
-    "commit",
-    "set",
-    "move",
-    "rename",
+#
+# Matched as whole words of the tool name, not as substrings. Substrings got
+# both directions wrong: `list_commits` contained "commit" and was called a
+# write, and `add_issue_comment` - which posts to GitHub - matched nothing
+# and was called a read, so it could run without approval.
+_WRITE_VERBS = frozenset(
+    {
+        "add", "append", "approve", "archive", "assign", "cancel", "clear", "close",
+        "comment", "commit", "create", "delete", "deploy", "drop", "edit", "execute",
+        "fork", "grant", "insert", "invite", "kill", "label", "lock", "mark", "merge",
+        "modify", "move", "patch", "post", "publish", "push", "put", "reject", "remove",
+        "rename", "reopen", "replace", "reply", "reset", "restart", "revoke", "run",
+        "send", "set", "star", "submit", "transfer", "trigger", "unassign", "unlock",
+        "unstar", "update", "upload", "upsert", "write",
+    }
 )
+
+_READ_VERBS = frozenset(
+    {
+        "browse", "check", "count", "describe", "download", "fetch", "find", "get",
+        "inspect", "list", "lookup", "preview", "query", "read", "retrieve", "search",
+        "show", "view",
+    }
+)
+
+
+def _words(text: str) -> list[str]:
+    """`createIssue`, `create_issue` and `GMAIL_SEND_EMAIL` all split into words."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", text)
+    return [word for word in re.split(r"[^a-z0-9]+", spaced.lower()) if word]
+
+
+def _stem(word: str) -> str:
+    """Third-person verbs in descriptions: "deletes" -> "delete", "pushes" -> "push"."""
+    if word.endswith("es") and word[:-2] in _WRITE_VERBS:
+        return word[:-2]
+    if word.endswith("s") and word[:-1] in _WRITE_VERBS:
+        return word[:-1]
+    return word
 
 
 def infer_mode(
@@ -67,8 +85,18 @@ def infer_mode(
     if read_only_hint is False:
         return "write"
 
-    haystack = f"{tool_name} {description}".lower()
-    return "write" if any(hint in haystack for hint in _WRITE_HINTS) else "read"
+    # The name decides when it names an action. A write verb anywhere wins
+    # over a read verb (`get_or_create_x` writes); a name with only lookup
+    # verbs is a read even if its description mentions writes it lists.
+    name_words = set(_words(tool_name))
+    if name_words & _WRITE_VERBS:
+        return "write"
+    if name_words & _READ_VERBS:
+        return "read"
+
+    # A name with no verb at all: fall back to what the description says.
+    description_words = {_stem(word) for word in _words(description)}
+    return "write" if description_words & _WRITE_VERBS else "read"
 
 
 class McpTool(AgentTool):
