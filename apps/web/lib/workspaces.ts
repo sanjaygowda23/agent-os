@@ -118,3 +118,25 @@ export function useRemoveMember(workspaceId: string | null) {
     },
   });
 }
+
+/**
+ * Delete the active workspace. Owner only; the API refuses anyone else.
+ *
+ * Nothing picks the next workspace here: the (app) layout already moves the
+ * selection to a remaining workspace when the active one leaves the list, so
+ * refreshing the list is enough, and there is one rule for it rather than two.
+ */
+export function useDeleteWorkspace(workspaceId: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => apiFetch<void>('/api/workspaces/current', { method: 'DELETE', workspaceId }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
+      // Everything cached for it names an id that no longer exists.
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey.includes(workspaceId),
+      });
+    },
+  });
+}
