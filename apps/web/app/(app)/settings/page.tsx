@@ -10,7 +10,8 @@
  * control that can only fail is worse than none.
  */
 import { roleAtLeast, type WorkspaceRole } from '@agent-os/types';
-import { Settings as SettingsIcon, UserPlus } from 'lucide-react';
+import { Settings as SettingsIcon, Trash2, UserPlus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { ConfirmDelete } from '@/components/confirm-delete';
@@ -24,6 +25,7 @@ import { EmptyState, ErrorState, ListSkeleton } from '@/components/ui/states';
 import {
   useAddMember,
   useCurrentWorkspace,
+  useDeleteWorkspace,
   useMembers,
   useRemoveMember,
   useUpdateMemberRole,
@@ -153,7 +155,81 @@ export default function SettingsPage() {
       </Card>
 
       {canManage ? <AddMemberCard workspaceId={activeWorkspaceId} /> : null}
+
+      {workspace?.role === 'owner' ? (
+        <DeleteWorkspaceCard workspaceId={activeWorkspaceId} name={workspace.name} />
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * Deleting a workspace, behind its name.
+ *
+ * Every other delete in the app asks once, in place. This one takes every
+ * agent, conversation, run, file and integration with it, and two workspaces
+ * can look alike in the switcher - so it asks for the name, typed, which is
+ * the one confirmation that proves the right workspace is the one open.
+ * Owner only, as the API is.
+ */
+function DeleteWorkspaceCard({ workspaceId, name }: { workspaceId: string; name: string }) {
+  const router = useRouter();
+  const remove = useDeleteWorkspace(workspaceId);
+  const [typed, setTyped] = useState('');
+  const matches = typed.trim() === name;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Delete this workspace</CardTitle>
+        <CardDescription>
+          Removes {name} with all of its agents, conversations, runs, tasks, files and integrations,
+          for every member. This cannot be undone.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!matches) return;
+            // mutateAsync, not mutate's onSuccess: the delete removes this
+            // workspace's cached data, which unmounts this card, and React
+            // Query drops per-call callbacks of an unmounted component - the
+            // redirect would never run. The promise resolves regardless.
+            remove
+              .mutateAsync()
+              .then(() => router.push('/workspaces'))
+              .catch(() => undefined); // shown from remove.error below
+          }}
+          className="space-y-3"
+        >
+          <div className="space-y-2">
+            <Label htmlFor="delete-workspace-name">
+              Type <span className="font-mono text-foreground">{name}</span> to confirm
+            </Label>
+            <Input
+              id="delete-workspace-name"
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+
+          {remove.isError ? <FieldError>{(remove.error as Error).message}</FieldError> : null}
+
+          <Button
+            type="submit"
+            variant="destructive"
+            disabled={!matches}
+            loading={remove.isPending}
+          >
+            <Trash2 />
+            Delete workspace
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
