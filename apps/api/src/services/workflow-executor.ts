@@ -27,12 +27,14 @@ import {
   getDatabase,
   runEvents,
   runs,
+  sql,
   workflows,
 } from '@agent-os/database';
 import type { ConditionOperator, WorkflowGraph, WorkflowNode } from '@agent-os/types';
 import { CONDITION_OPERATORS, validateWorkflow } from '@agent-os/types';
 
 import { streamRun } from './agent-runtime-client.js';
+import { RunRecorder } from './run-recorder.js';
 import { buildRunRequest } from './run-request.js';
 
 /** A workflow cannot loop forever, whatever the graph says. */
@@ -156,30 +158,66 @@ async function runAgentNode(node: WorkflowNode, input: string, context: Context)
   const built = await buildRunRequest(child!.id, context.workspaceId);
   if (!built) throw new Error('Could not prepare the agent node.');
 
+  // The same recorder an ordinary run uses, so a step's timeline, status,
+  // token usage and cost are stored the same way. This loop used to read
+  // only the final output and drop every other event - usage included - so
+  // a workflow reported 0 tokens and $0 for model calls that were paid for.
+  const recorder = new RunRecorder({
+    runId: child!.id,
+    workspaceId: context.workspaceId,
+    conversationId: null,
+    agentId: agent.id,
+    input: prompt,
+  });
+
   let output = '';
   let failure: string | null = null;
+  let lastSeq = 0;
 
-  for await (const event of streamRun(built.request)) {
-    if (event.type === 'run_completed') {
-      output = (event.data as { output?: string }).output ?? '';
-    } else if (event.type === 'run_failed') {
-      failure = (event.data as { error?: string }).error ?? 'The agent failed.';
+  try {
+    for await (const event of streamRun(built.request)) {
+      lastSeq = event.seq;
+      await recorder.record(event);
+
+      if (event.type === 'run_completed') {
+        output = (event.data as { output?: string }).output ?? '';
+      } else if (event.type === 'run_failed') {
+        failure = (event.data as { error?: string }).error ?? 'The agent failed.';
+      }
     }
+  } catch (error) {
+    failure = error instanceof Error ? error.message : 'The agent runtime stream failed.';
+    await recorder.failUnfinished(failure, lastSeq + 1);
   }
-
-  await db
-    .update(runs)
-    .set({
-      status: failure ? 'failed' : 'completed',
-      output,
-      error: failure,
-      finishedAt: new Date(),
-    })
-    .where(eq(runs.id, child!.id));
 
   if (failure) throw new Error(failure);
 
   return output;
+}
+
+/**
+ * What a workflow run cost: the sum of its agent steps.
+ *
+ * The steps are child runs, each with its usage recorded by RunRecorder. Tool,
+ * condition and approval steps call no model and cost nothing.
+ */
+async function childUsage(runId: string) {
+  const [row] = await getDatabase()
+    .select({
+      promptTokens: sql<number>`coalesce(sum(${runs.promptTokens}), 0)::int`,
+      completionTokens: sql<number>`coalesce(sum(${runs.completionTokens}), 0)::int`,
+      totalTokens: sql<number>`coalesce(sum(${runs.totalTokens}), 0)::int`,
+      estimatedCostUsd: sql<string>`coalesce(sum(${runs.estimatedCostUsd}), 0)::text`,
+    })
+    .from(runs)
+    .where(eq(runs.parentRunId, runId));
+
+  return {
+    promptTokens: row?.promptTokens ?? 0,
+    completionTokens: row?.completionTokens ?? 0,
+    totalTokens: row?.totalTokens ?? 0,
+    estimatedCostUsd: Number(row?.estimatedCostUsd ?? 0),
+  };
 }
 
 /** Pause for a human (Section 7), reusing the Step 8 approvals table. */
@@ -460,16 +498,19 @@ export async function executeWorkflow(runId: string, workspaceId: string): Promi
     );
 
     const output = results.filter((value): value is string => value !== null).join('\n\n');
+    const usage = await childUsage(runId);
 
-    await emit(context, 'run_completed', {
-      output,
-      iterations: context.steps,
-      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0 },
-    });
+    await emit(context, 'run_completed', { output, iterations: context.steps, usage });
 
     await db
       .update(runs)
-      .set({ status: 'completed', output, iterations: context.steps, finishedAt: new Date() })
+      .set({
+        status: 'completed',
+        output,
+        iterations: context.steps,
+        finishedAt: new Date(),
+        ...usageColumns(usage),
+      })
       .where(eq(runs.id, runId));
 
     await db
@@ -485,9 +526,25 @@ export async function executeWorkflow(runId: string, workspaceId: string): Promi
     const message = error instanceof Error ? error.message : 'The workflow failed.';
 
     await emit(context, 'run_failed', { error: message, iterations: context.steps });
+    // A failed workflow still paid for the steps that ran before it failed.
+    const usage = await childUsage(runId).catch(() => null);
     await db
       .update(runs)
-      .set({ status: 'failed', error: message, finishedAt: new Date() })
+      .set({
+        status: 'failed',
+        error: message,
+        finishedAt: new Date(),
+        ...(usage ? usageColumns(usage) : {}),
+      })
       .where(eq(runs.id, runId));
   }
+}
+
+function usageColumns(usage: Awaited<ReturnType<typeof childUsage>>) {
+  return {
+    promptTokens: usage.promptTokens,
+    completionTokens: usage.completionTokens,
+    totalTokens: usage.totalTokens,
+    estimatedCostUsd: usage.estimatedCostUsd.toFixed(6),
+  };
 }
