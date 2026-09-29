@@ -122,10 +122,41 @@ export function assertDisposable(): void {
   }
 }
 
+/** A variable from the environment, or from the repo's .env, which vitest does not load. */
+function fromEnvFile(name: string): string {
+  const fromEnv = process.env[name]?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const match = new RegExp(`^\\s*${name}\\s*=\\s*(.*)$`, 'm').exec(
+      readFileSync(resolve(import.meta.dirname, '../../../.env'), 'utf8'),
+    );
+    return match?.[1]?.trim().replace(/^["']|["']$/g, '') ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * The development Redis, but database 15.
+ *
+ * Scheduling a task writes to the same queue the running worker reads. The
+ * tests shared database 0 with it, so test schedules sat in the live queue -
+ * harmless only because the worker skips tasks it cannot find. Same host and
+ * port as development, so there is nothing extra to run.
+ */
+function testRedisUrl(): string {
+  const url = new URL(
+    fromEnvFile('TEST_REDIS_URL') || fromEnvFile('REDIS_URL') || 'redis://localhost:6379',
+  );
+  if (!process.env.TEST_REDIS_URL) url.pathname = '/15';
+  return url.toString();
+}
+
 /** Point the process at the test database before any module reads config. */
 export function applyTestEnv(): void {
   process.env.NODE_ENV = 'test';
   process.env.DATABASE_URL = TEST_DATABASE_URL ?? '';
+  process.env.REDIS_URL = testRedisUrl();
   process.env.BETTER_AUTH_SECRET =
     process.env.BETTER_AUTH_SECRET ?? 'test-secret-value-at-least-32-characters';
   process.env.BETTER_AUTH_URL = 'http://localhost:4000';

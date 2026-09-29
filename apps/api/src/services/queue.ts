@@ -8,6 +8,7 @@
  */
 import {
   agents,
+  and,
   conversations,
   eq,
   getDatabase,
@@ -22,32 +23,89 @@ export async function enqueueRun(runId: string, workspaceId: string): Promise<vo
 }
 
 /**
- * Register a cron schedule for a task.
+ * Register a cron schedule for a task, replacing any it already has.
  *
- * The job id is derived from the task id, so re-registering replaces the
- * previous schedule instead of leaving two of them firing.
+ * One BullMQ job scheduler per task, named by the task id. Upserting by that
+ * name is what makes a changed cron *replace* the old one.
+ *
+ * This used to be `queue.add(..., { repeat, jobId })`. A legacy repeatable is
+ * keyed by a hash that includes the pattern, so a new cron made a second
+ * schedule beside the first and the task fired on both; and BullMQ lists
+ * legacy repeatables without the job id, so `removeSchedule` could never find
+ * one to remove - deleted and disabled tasks kept firing (the worker skipped
+ * them, but only because it rechecks the row). `reconcileSchedules` clears
+ * the ones already out there.
  */
 export async function registerSchedule(
   taskId: string,
   workspaceId: string,
   cronExpression: string,
 ): Promise<void> {
-  await getScheduleQueue().add(
-    'schedule',
-    { taskId, workspaceId },
-    { repeat: { pattern: cronExpression }, jobId: scheduleJobId(taskId) },
+  await getScheduleQueue().upsertJobScheduler(
+    scheduleJobId(taskId),
+    { pattern: cronExpression },
+    { name: 'schedule', data: { taskId, workspaceId } },
   );
 }
 
 export async function removeSchedule(taskId: string): Promise<void> {
   const queue = getScheduleQueue();
-  const repeatables = await queue.getRepeatableJobs();
+  await queue.removeJobScheduler(scheduleJobId(taskId));
 
-  for (const job of repeatables) {
-    if (job.id === scheduleJobId(taskId)) {
-      await queue.removeRepeatableByKey(job.key);
+  // A schedule made before the change is a legacy repeatable: its key is a
+  // hash, and the only thing linking it to the task is the data on its next
+  // pending job.
+  for (const job of await queue.getDelayed()) {
+    if (job.data?.taskId === taskId && job.repeatJobKey) {
+      await queue.removeRepeatableByKey(job.repeatJobKey);
     }
   }
+}
+
+/**
+ * Make Redis agree with the tasks table: exactly one scheduler per enabled
+ * scheduled task, with its current cron, and nothing else.
+ *
+ * Run at startup. Schedules live in Redis and tasks in Postgres, so they can
+ * drift - a Redis flush loses every schedule, a crash between the two writes
+ * leaves one without the other, and the legacy repeatables above were never
+ * removed at all. Idempotent: running it twice changes nothing the second
+ * time.
+ */
+const LEGACY_REPEAT_KEY = /^[0-9a-f]{32}$/;
+
+export async function reconcileSchedules(): Promise<{ registered: number; removed: number }> {
+  const queue = getScheduleQueue();
+  const wanted = await getDatabase()
+    .select({
+      id: tasks.id,
+      workspaceId: tasks.workspaceId,
+      cronExpression: tasks.cronExpression,
+    })
+    .from(tasks)
+    .where(and(eq(tasks.kind, 'scheduled'), eq(tasks.enabled, true)));
+
+  const wantedIds = new Set(wanted.map((task) => scheduleJobId(task.id)));
+  let removed = 0;
+
+  for (const scheduler of await queue.getJobSchedulers()) {
+    // Identified by `key`, not `id`: BullMQ lists a named scheduler with its
+    // name as the key and no id at all. A legacy repeatable's key is instead
+    // a 32-character hash.
+    if (wantedIds.has(scheduler.key)) continue;
+
+    if (LEGACY_REPEAT_KEY.test(scheduler.key)) await queue.removeRepeatableByKey(scheduler.key);
+    else await queue.removeJobScheduler(scheduler.key);
+    removed += 1;
+  }
+
+  for (const task of wanted) {
+    if (task.cronExpression) {
+      await registerSchedule(task.id, task.workspaceId, task.cronExpression);
+    }
+  }
+
+  return { registered: wanted.length, removed };
 }
 
 /**

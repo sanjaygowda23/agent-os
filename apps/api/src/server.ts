@@ -18,6 +18,13 @@ async function main(): Promise<void> {
   const app = await buildApp();
   await app.listen({ port: env.API_PORT, host: env.API_HOST });
 
+  // After listening, and never fatal: Redis being down must not stop the API
+  // serving everything that does not need it. The next start reconciles.
+  const { reconcileSchedules } = await import('./services/queue.js');
+  reconcileSchedules()
+    .then((result) => app.log.info(result, 'task schedules reconciled'))
+    .catch((error: unknown) => app.log.warn({ err: error }, 'could not reconcile task schedules'));
+
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info(`${signal} received, shutting down`);
     await app.close();

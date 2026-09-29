@@ -34,6 +34,9 @@ export function redisConnection(): ConnectionOptions {
     port: Number(url.port || 6379),
     username: url.username || undefined,
     password: url.password || undefined,
+    // `redis://host:6379/2` selects database 2. It used to be dropped, so
+    // two deployments sharing one Redis by number shared its queues too.
+    db: Number(url.pathname.slice(1)) || 0,
     // Upstash and most hosted Redis require TLS (rediss://).
     tls: url.protocol === 'rediss:' ? {} : undefined,
     // BullMQ requires this; a retry limit would make a blocking command fail
