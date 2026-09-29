@@ -6,7 +6,7 @@
  * an ordinary `runs` row, so a workflow run appears in the Runs list and on
  * the Section 12 timeline exactly like an agent run.
  */
-import { agents, and, desc, eq, getDatabase, runs, workflows } from '@agent-os/database';
+import { agents, and, desc, eq, getDatabase, inArray, runs, workflows } from '@agent-os/database';
 import {
   createWorkflowSchema,
   updateWorkflowSchema,
@@ -21,6 +21,46 @@ import { enqueueRun } from '../services/queue.js';
 
 interface WorkflowParams {
   workflowId: string;
+}
+
+/**
+ * Clear any agent step that names an agent outside this workspace.
+ *
+ * A graph is stored as the editor sent it, and an agent id in it is just a
+ * string, so a crafted request could save a step naming another workspace's
+ * agent. Execution already refuses to run one (the executor re-checks), but
+ * the reference should not be stored at all.
+ *
+ * Cleared rather than rejected, in keeping with saving half-built graphs: the
+ * step then reads as "Choose an agent for this node", which is also the right
+ * message for an agent of this workspace that has since been deleted - and
+ * rejecting would make such a workflow impossible to save until fixed. It
+ * also answers the same way whether or not the id exists elsewhere.
+ */
+async function scopeAgentSteps(graph: WorkflowGraph, workspaceId: string): Promise<WorkflowGraph> {
+  const named = [
+    ...new Set(
+      graph.nodes.flatMap((node) =>
+        node.type === 'agent' && node.data.agentId ? [node.data.agentId] : [],
+      ),
+    ),
+  ];
+  if (named.length === 0) return graph;
+
+  const owned = await getDatabase()
+    .select({ id: agents.id })
+    .from(agents)
+    .where(and(eq(agents.workspaceId, workspaceId), inArray(agents.id, named)));
+  const allowed = new Set(owned.map((agent) => agent.id));
+
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) =>
+      node.type === 'agent' && node.data.agentId && !allowed.has(node.data.agentId)
+        ? { ...node, data: { ...node.data, agentId: null } }
+        : node,
+    ),
+  };
 }
 
 const workflowRoutes: FastifyPluginAsync = async (app) => {
@@ -93,7 +133,7 @@ const workflowRoutes: FastifyPluginAsync = async (app) => {
         workspaceId: request.workspace!.id,
         name: parsed.data.name,
         description: parsed.data.description,
-        graph: parsed.data.graph,
+        graph: await scopeAgentSteps(parsed.data.graph, request.workspace!.id),
         createdBy: request.user!.id,
       })
       .returning();
@@ -122,9 +162,16 @@ const workflowRoutes: FastifyPluginAsync = async (app) => {
         });
       }
 
+      const changes = parsed.data.graph
+        ? {
+            ...parsed.data,
+            graph: await scopeAgentSteps(parsed.data.graph, request.workspace!.id),
+          }
+        : parsed.data;
+
       const [updated] = await getDatabase()
         .update(workflows)
-        .set({ ...parsed.data, updatedAt: new Date() })
+        .set({ ...changes, updatedAt: new Date() })
         .where(
           and(
             eq(workflows.id, request.params.workflowId),

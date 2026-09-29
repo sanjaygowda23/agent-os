@@ -236,6 +236,63 @@ suite('tenant boundary', () => {
     expect(response.json().error.code).toBe('agent_not_found');
   });
 
+  it('does not store another workspace’s agent in a workflow step', async () => {
+    const aliceAgentId = await aliceAgent();
+    const bobAgent = await app.inject({
+      method: 'POST',
+      url: '/api/agents',
+      headers: asBob(),
+      payload: { name: 'Own', model: 'openai/gpt-4o-mini' },
+    });
+    const bobAgentId = bobAgent.json().agent.id as string;
+
+    const step = (id: string, agentId: string) => ({
+      id,
+      type: 'agent',
+      position: { x: 0, y: 0 },
+      data: { label: id, agentId, prompt: 'x' },
+    });
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/workflows',
+      headers: asBob(),
+      payload: {
+        name: 'Borrowed',
+        graph: {
+          nodes: [
+            step('foreign', aliceAgentId),
+            step('own', bobAgentId),
+            { id: 'end', type: 'end', position: { x: 0, y: 99 }, data: { label: 'end' } },
+          ],
+          edges: [
+            { id: 'a', source: 'foreign', target: 'own' },
+            { id: 'b', source: 'own', target: 'end' },
+          ],
+        },
+      },
+    });
+    expect(created.statusCode).toBe(201);
+
+    const saved = await app.inject({
+      method: 'GET',
+      url: `/api/workflows/${created.json().workflow.id}`,
+      headers: asBob(),
+    });
+    const nodes = saved.json().workflow.graph.nodes as {
+      id: string;
+      data: { agentId?: string | null };
+    }[];
+
+    expect(nodes.find((node) => node.id === 'foreign')!.data.agentId ?? null).toBeNull();
+    expect(nodes.find((node) => node.id === 'own')!.data.agentId).toBe(bobAgentId);
+    // The editor shows why, and Run stays blocked until an agent is chosen.
+    expect(
+      (saved.json().issues as { nodeId: string | null; message: string }[]).some(
+        (issue) => issue.nodeId === 'foreign' && /choose an agent/i.test(issue.message),
+      ),
+    ).toBe(true);
+  });
+
   describe('deleting a workspace', () => {
     it('takes its files and its task schedules with it', async () => {
       const agentId = await aliceAgent();
