@@ -8,7 +8,7 @@
 import type { AgentRole } from '@agent-os/types';
 import { ArrowLeft, Bot, Check, FileText } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { AgentChat } from '@/components/agent-chat';
@@ -29,6 +29,9 @@ type Tab = (typeof TABS)[number];
 export default function AgentPage() {
   const params = useParams<{ agentId: string }>();
   const agentId = params.agentId;
+  // Set by the Conversations page, so a row opens that thread rather than
+  // whichever one this agent used last.
+  const conversationId = useSearchParams().get('conversation');
 
   const [tab, setTab] = useState<Tab>('Chat');
   const { data, isLoading } = useAgent(agentId);
@@ -131,7 +134,13 @@ export default function AgentPage() {
       </div>
 
       <div className="animate-fade-in">
-        {tab === 'Chat' ? <AgentChat agent={agent} /> : null}
+        {tab === 'Chat' ? (
+          <AgentChat
+            key={conversationId ?? 'latest'}
+            agent={agent}
+            initialConversationId={conversationId}
+          />
+        ) : null}
         {tab === 'Runs' ? <RunsTab agentId={agentId} /> : null}
         {tab === 'Tools' ? <AgentToolsTab agentId={agentId} tools={tools} /> : null}
         {tab === 'Memory' ? <AgentMemoryTab agentId={agentId} /> : null}

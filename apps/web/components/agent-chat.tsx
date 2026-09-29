@@ -34,12 +34,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { agentKeys, useCancelRun, useConversation, useConversations } from '@/lib/agents';
 import { startRunStream } from '@/lib/run-stream';
-import {
-  attachmentNote,
-  formatBytes,
-  useUploadAttachment,
-  type Upload,
-} from '@/lib/uploads';
+import { attachmentNote, formatBytes, useUploadAttachment, type Upload } from '@/lib/uploads';
 import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
@@ -49,13 +44,20 @@ interface ActivityLine {
   ok?: boolean;
 }
 
-export function AgentChat({ agent }: { agent: Agent }) {
+export function AgentChat({
+  agent,
+  initialConversationId = null,
+}: {
+  agent: Agent;
+  /** Open this thread instead of the agent's most recent one. */
+  initialConversationId?: string | null;
+}) {
   const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const queryClient = useQueryClient();
   const cancelRun = useCancelRun();
   const upload = useUploadAttachment();
 
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(initialConversationId);
   /**
    * The message being sent, shown before the server has stored it.
    *
@@ -98,7 +100,7 @@ export function AgentChat({ agent }: { agent: Agent }) {
    * handler, so on the first message it is still null when the run ends and
    * the wrong query gets invalidated.
    */
-  const conversationRef = useRef<string | null>(null);
+  const conversationRef = useRef<string | null>(initialConversationId);
 
   const { data: conversation } = useConversation(conversationId);
   const { data: conversations } = useConversations(agent.id);

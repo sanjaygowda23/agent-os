@@ -39,7 +39,7 @@ export default function ConversationsPage() {
               style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
             >
               <Link
-                href={`/agents/${conversation.agentId}`}
+                href={`/agents/${conversation.agentId}?conversation=${conversation.id}`}
                 className="group flex items-center gap-3.5 rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:-translate-y-px hover:border-border-strong hover:shadow-elevated"
               >
                 <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:bg-primary-subtle group-hover:text-primary">
