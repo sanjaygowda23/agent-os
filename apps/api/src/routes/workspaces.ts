@@ -7,6 +7,7 @@ import {
   desc,
   eq,
   getDatabase,
+  tasks,
   workspaceMembers,
   workspaces,
   type Database,
@@ -140,25 +141,66 @@ const workspaceRoutes: FastifyPluginAsync = async (app) => {
   );
 
   /** Delete the active workspace. Owner only. */
-  app.delete('/api/workspaces/current', { preHandler: requireRole('owner') }, async (request, reply) => {
-    const db = getDatabase();
+  app.delete(
+    '/api/workspaces/current',
+    { preHandler: requireRole('owner') },
+    async (request, reply) => {
+      const db = getDatabase();
 
-    // requireRole('owner') admits the 'owner' role; the workspace row's
-    // owner_id is the stricter check for destruction.
-    if (request.workspace!.role !== 'owner') {
-      return reply.status(403).send({
-        error: { code: 'insufficient_role', message: 'Only the owner can delete a workspace.' },
-      });
-    }
+      // requireRole('owner') admits the 'owner' role; the workspace row's
+      // owner_id is the stricter check for destruction.
+      if (request.workspace!.role !== 'owner') {
+        return reply.status(403).send({
+          error: { code: 'insufficient_role', message: 'Only the owner can delete a workspace.' },
+        });
+      }
 
-    await db
-      .delete(workspaces)
-      .where(
-        and(eq(workspaces.id, request.workspace!.id), eq(workspaces.ownerId, request.user!.id)),
+      const workspaceId = request.workspace!.id;
+
+      // Read before the delete: the tasks cascade with the workspace, and after
+      // that nothing names the schedules that belonged to them.
+      const scheduled = await db
+        .select({ id: tasks.id })
+        .from(tasks)
+        .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.kind, 'scheduled')));
+
+      const [deleted] = await db
+        .delete(workspaces)
+        .where(and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, request.user!.id)))
+        .returning({ id: workspaces.id });
+
+      // The role said owner but the row names someone else: nothing was deleted,
+      // and a 204 would say otherwise.
+      if (!deleted) {
+        return reply.status(403).send({
+          error: { code: 'insufficient_role', message: 'Only the owner can delete a workspace.' },
+        });
+      }
+
+      // Everything outside Postgres, after the rows are gone. None of it can
+      // undo the delete, so a failure is logged rather than returned: the
+      // workspace is deleted either way, and the next API start reconciles any
+      // schedule left behind.
+      const { removeSchedule } = await import('../services/queue.js');
+      const { deleteAllWorkspaceFiles } = await import('../services/workspace-storage.js');
+
+      await Promise.all(
+        scheduled.map((task) =>
+          removeSchedule(task.id).catch((error: unknown) =>
+            request.log.warn({ err: error, taskId: task.id }, 'could not remove task schedule'),
+          ),
+        ),
       );
 
-    return reply.status(204).send();
-  });
+      await deleteAllWorkspaceFiles(workspaceId)
+        .then((files) => request.log.info({ workspaceId, files }, 'workspace files removed'))
+        .catch((error: unknown) =>
+          request.log.error({ err: error, workspaceId }, 'workspace files could not be removed'),
+        );
+
+      return reply.status(204).send();
+    },
+  );
 };
 
 export default workspaceRoutes;

@@ -20,6 +20,7 @@
 import { getServerEnv, REPO_ROOT } from '@agent-os/config';
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
@@ -338,4 +339,55 @@ export async function deleteWorkspaceFile(workspaceId: string, storagePath: stri
   }
 
   await rm(localPath(workspaceId, key), { force: true });
+}
+
+/**
+ * Remove every file a workspace has, on either backend.
+ *
+ * Called when the workspace itself is deleted. The rows cascade in Postgres,
+ * but storage has no foreign keys: without this, a deleted workspace's
+ * uploads and artifacts stayed on disk or in the bucket indefinitely - on S3,
+ * as storage still being paid for.
+ *
+ * Returns how many files went, for the log.
+ */
+export async function deleteAllWorkspaceFiles(workspaceId: string): Promise<number> {
+  const env = getServerEnv();
+
+  if (env.STORAGE_BACKEND === 's3') {
+    const prefix = `${bucketKey(workspaceId, '')}/`;
+    let removed = 0;
+    let token: string | undefined;
+
+    do {
+      const page = await s3().send(
+        new ListObjectsV2Command({
+          Bucket: env.S3_BUCKET,
+          Prefix: prefix,
+          ContinuationToken: token,
+        }),
+      );
+      const keys = (page.Contents ?? []).flatMap((item) => (item.Key ? [{ Key: item.Key }] : []));
+
+      // One request per page of up to 1000, rather than one per file.
+      if (keys.length > 0) {
+        await s3().send(
+          new DeleteObjectsCommand({
+            Bucket: env.S3_BUCKET,
+            Delete: { Objects: keys, Quiet: true },
+          }),
+        );
+        removed += keys.length;
+      }
+
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+
+    return removed;
+  }
+
+  const root = workspaceRoot(workspaceId);
+  const { files } = await listWorkspaceFiles(workspaceId, Number.MAX_SAFE_INTEGER);
+  await rm(root, { recursive: true, force: true });
+  return files.length;
 }

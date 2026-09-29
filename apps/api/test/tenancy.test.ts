@@ -16,6 +16,8 @@
  * - /internal/approvals had no token check at all.
  */
 import type { FastifyInstance } from 'fastify';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -24,6 +26,7 @@ import {
   hasDatabase,
   migrateTestDatabase,
   signUp,
+  TEST_DATA_DIR,
   truncateAll,
   type TestUser,
 } from './helpers.js';
@@ -231,6 +234,74 @@ suite('tenant boundary', () => {
     // Refused before the embedding call, so no embedding service is needed.
     expect(response.statusCode).toBe(404);
     expect(response.json().error.code).toBe('agent_not_found');
+  });
+
+  describe('deleting a workspace', () => {
+    it('takes its files and its task schedules with it', async () => {
+      const agentId = await aliceAgent();
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/tasks',
+        headers: asAlice(),
+        payload: {
+          agentId,
+          name: 'Nightly',
+          kind: 'scheduled',
+          cronExpression: '0 3 * * *',
+          input: 'x',
+        },
+      });
+      const taskId = created.statusCode === 201 ? (created.json().task.id as string) : null;
+
+      // A file where the local backend keeps this workspace's area.
+      const root = join(TEST_DATA_DIR, aliceWs);
+      mkdirSync(join(root, 'uploads'), { recursive: true });
+      writeFileSync(join(root, 'uploads', 'notes.txt'), 'hello');
+
+      const response = await app.inject({
+        method: 'DELETE',
+        url: '/api/workspaces/current',
+        headers: asAlice(),
+      });
+      expect(response.statusCode).toBe(204);
+
+      // Without the workspace header: it now names a workspace that is gone.
+      const after = await app.inject({
+        method: 'GET',
+        url: '/api/workspaces',
+        headers: { cookie: alice.cookie },
+      });
+      expect(after.json().workspaces.some((w: { id: string }) => w.id === aliceWs)).toBe(false);
+      expect(existsSync(root)).toBe(false);
+
+      if (taskId) {
+        const { getScheduleQueue, scheduleJobId } =
+          await import('../src/services/queue-definitions.js');
+        const schedulers = await getScheduleQueue().getJobSchedulers();
+        expect(schedulers.some((s) => s.key === scheduleJobId(taskId))).toBe(false);
+      }
+    });
+
+    it('is refused to an admin who is not the owner, and touches nothing', async () => {
+      await app.inject({
+        method: 'POST',
+        url: '/api/workspaces/current/members',
+        headers: asAlice(),
+        payload: { email: bob.email, role: 'admin' },
+      });
+      const root = join(TEST_DATA_DIR, aliceWs);
+      mkdirSync(root, { recursive: true });
+      writeFileSync(join(root, 'keep.txt'), 'keep');
+
+      const response = await app.inject({
+        method: 'DELETE',
+        url: '/api/workspaces/current',
+        headers: { cookie: bob.cookie, 'x-workspace-id': aliceWs },
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(existsSync(join(root, 'keep.txt'))).toBe(true);
+    });
   });
 
   describe('internal approval routes', () => {

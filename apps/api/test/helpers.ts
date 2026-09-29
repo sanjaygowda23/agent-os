@@ -15,14 +15,18 @@
  * Create the database it wants with `pnpm db:test:create`.
  */
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 import { runMigrations } from '@agent-os/database/migrate';
 import type { FastifyInstance } from 'fastify';
 
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 export const hasDatabase = Boolean(TEST_DATABASE_URL);
+
+/** Where the local storage backend writes during tests; a fresh one per run. */
+export const TEST_DATA_DIR = mkdtempSync(join(tmpdir(), 'agent-os-test-files-'));
 
 /**
  * The real DATABASE_URL, captured at import.
@@ -157,6 +161,10 @@ export function applyTestEnv(): void {
   process.env.NODE_ENV = 'test';
   process.env.DATABASE_URL = TEST_DATABASE_URL ?? '';
   process.env.REDIS_URL = testRedisUrl();
+  // Always the local backend, in a throwaway directory. .env may select S3,
+  // and a test that writes or deletes files must not reach a real bucket.
+  process.env.STORAGE_BACKEND = 'local';
+  process.env.TOOLS_DATA_DIR = TEST_DATA_DIR;
   process.env.BETTER_AUTH_SECRET =
     process.env.BETTER_AUTH_SECRET ?? 'test-secret-value-at-least-32-characters';
   process.env.BETTER_AUTH_URL = 'http://localhost:4000';
