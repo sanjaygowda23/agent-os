@@ -3,7 +3,16 @@
  * Section 3 Phase 1: "Agent creation with system prompt and model
  * configuration"; Section 12: the agent configuration page).
  */
-import { and, asc, desc, eq, getDatabase, agentTools, agents, integrations } from '@agent-os/database';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getDatabase,
+  agentTools,
+  agents,
+  integrations,
+} from '@agent-os/database';
 import { DEFAULT_MODEL, isKnownModel, MODELS } from '@agent-os/llm';
 import { isPolicyAllowed, type ToolDescriptor } from '@agent-os/tool-sdk';
 import {
@@ -124,9 +133,7 @@ const agentRoutes: FastifyPluginAsync = async (app) => {
     const [existing] = await getDatabase()
       .select({ id: agents.id })
       .from(agents)
-      .where(
-        and(eq(agents.workspaceId, request.workspace!.id), eq(agents.name, parsed.data.name)),
-      )
+      .where(and(eq(agents.workspaceId, request.workspace!.id), eq(agents.name, parsed.data.name)))
       .limit(1);
 
     if (existing) {
@@ -155,10 +162,7 @@ const agentRoutes: FastifyPluginAsync = async (app) => {
         .select()
         .from(agents)
         .where(
-          and(
-            eq(agents.id, request.params.agentId),
-            eq(agents.workspaceId, request.workspace!.id),
-          ),
+          and(eq(agents.id, request.params.agentId), eq(agents.workspaceId, request.workspace!.id)),
         )
         .limit(1);
 
@@ -203,10 +207,7 @@ const agentRoutes: FastifyPluginAsync = async (app) => {
         .update(agents)
         .set({ ...parsed.data, updatedAt: new Date() })
         .where(
-          and(
-            eq(agents.id, request.params.agentId),
-            eq(agents.workspaceId, request.workspace!.id),
-          ),
+          and(eq(agents.id, request.params.agentId), eq(agents.workspaceId, request.workspace!.id)),
         )
         .returning();
 
@@ -224,14 +225,20 @@ const agentRoutes: FastifyPluginAsync = async (app) => {
     '/api/agents/:agentId',
     { preHandler: requireRole('admin') },
     async (request, reply) => {
-      await getDatabase()
+      const [deleted] = await getDatabase()
         .delete(agents)
         .where(
-          and(
-            eq(agents.id, request.params.agentId),
-            eq(agents.workspaceId, request.workspace!.id),
-          ),
-        );
+          and(eq(agents.id, request.params.agentId), eq(agents.workspaceId, request.workspace!.id)),
+        )
+        .returning({ id: agents.id });
+
+      // Nothing matched: not in this workspace, or already gone. A 204 would
+      // report a delete that did not happen.
+      if (!deleted) {
+        return reply
+          .status(404)
+          .send({ error: { code: 'agent_not_found', message: 'Agent not found.' } });
+      }
 
       return reply.status(204).send();
     },
@@ -262,10 +269,7 @@ const agentRoutes: FastifyPluginAsync = async (app) => {
         .select({ id: agents.id })
         .from(agents)
         .where(
-          and(
-            eq(agents.id, request.params.agentId),
-            eq(agents.workspaceId, request.workspace!.id),
-          ),
+          and(eq(agents.id, request.params.agentId), eq(agents.workspaceId, request.workspace!.id)),
         )
         .limit(1);
 
@@ -343,7 +347,7 @@ const agentRoutes: FastifyPluginAsync = async (app) => {
     '/api/agents/:agentId/tools/:toolName',
     { preHandler: requireRole('member') },
     async (request, reply) => {
-      await getDatabase()
+      const [deleted] = await getDatabase()
         .delete(agentTools)
         .where(
           and(
@@ -351,7 +355,14 @@ const agentRoutes: FastifyPluginAsync = async (app) => {
             eq(agentTools.toolName, request.params.toolName),
             eq(agentTools.workspaceId, request.workspace!.id),
           ),
-        );
+        )
+        .returning({ id: agentTools.id });
+
+      if (!deleted) {
+        return reply.status(404).send({
+          error: { code: 'tool_not_assigned', message: 'That tool is not assigned to this agent.' },
+        });
+      }
 
       return reply.status(204).send();
     },

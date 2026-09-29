@@ -77,10 +77,7 @@ const workflowRoutes: FastifyPluginAsync = async (app) => {
       .select({ id: workflows.id })
       .from(workflows)
       .where(
-        and(
-          eq(workflows.workspaceId, request.workspace!.id),
-          eq(workflows.name, parsed.data.name),
-        ),
+        and(eq(workflows.workspaceId, request.workspace!.id), eq(workflows.name, parsed.data.name)),
       )
       .limit(1);
 
@@ -150,14 +147,23 @@ const workflowRoutes: FastifyPluginAsync = async (app) => {
     '/api/workflows/:workflowId',
     { preHandler: requireRole('member') },
     async (request, reply) => {
-      await getDatabase()
+      const [deleted] = await getDatabase()
         .delete(workflows)
         .where(
           and(
             eq(workflows.id, request.params.workflowId),
             eq(workflows.workspaceId, request.workspace!.id),
           ),
-        );
+        )
+        .returning({ id: workflows.id });
+
+      // Nothing matched: not in this workspace, or already gone. A 204 would
+      // report a delete that did not happen.
+      if (!deleted) {
+        return reply
+          .status(404)
+          .send({ error: { code: 'workflow_not_found', message: 'Workflow not found.' } });
+      }
 
       return reply.status(204).send();
     },
@@ -175,10 +181,7 @@ const workflowRoutes: FastifyPluginAsync = async (app) => {
         .select()
         .from(workflows)
         .where(
-          and(
-            eq(workflows.id, request.params.workflowId),
-            eq(workflows.workspaceId, workspaceId),
-          ),
+          and(eq(workflows.id, request.params.workflowId), eq(workflows.workspaceId, workspaceId)),
         )
         .limit(1);
 

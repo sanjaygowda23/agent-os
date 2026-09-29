@@ -32,7 +32,7 @@ function tokensMatch(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-async function requireInternalToken(
+export async function requireInternalToken(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {

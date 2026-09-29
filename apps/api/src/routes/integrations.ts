@@ -207,14 +207,23 @@ const integrationRoutes: FastifyPluginAsync = async (app) => {
     '/api/integrations/:integrationId',
     { preHandler: requireRole('admin') },
     async (request, reply) => {
-      await getDatabase()
+      const [deleted] = await getDatabase()
         .delete(integrations)
         .where(
           and(
             eq(integrations.id, request.params.integrationId),
             eq(integrations.workspaceId, request.workspace!.id),
           ),
-        );
+        )
+        .returning({ id: integrations.id });
+
+      // Nothing matched: not in this workspace, or already gone. A 204 would
+      // report a delete that did not happen.
+      if (!deleted) {
+        return reply.status(404).send({
+          error: { code: 'integration_not_found', message: 'Integration not found.' },
+        });
+      }
 
       return reply.status(204).send();
     },

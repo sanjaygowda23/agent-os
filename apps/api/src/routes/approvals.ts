@@ -15,6 +15,7 @@ import { decideApprovalSchema, type Approval } from '@agent-os/types';
 import type { FastifyPluginAsync } from 'fastify';
 
 import { requireRole, requireWorkspace } from '../plugins/workspace-scope.js';
+import { requireInternalToken } from './internal.js';
 
 interface ApprovalParams {
   approvalId: string;
@@ -126,6 +127,14 @@ export default approvalRoutes;
  * session — they are authorised by the shared internal token (ADR 0010).
  */
 export const internalApprovalRoutes: FastifyPluginAsync = async (app) => {
+  // On every route in this plugin, and at plugin scope rather than per route,
+  // so a route added here later cannot be left open by omission. These three
+  // shipped without it: anyone who could reach the API could mark any run as
+  // awaiting approval, or expire a pending approval and stall the run behind
+  // it. The runtime already sends the token; only unauthenticated callers
+  // are affected.
+  app.addHook('preHandler', requireInternalToken);
+
   app.post('/internal/approvals', async (request, reply) => {
     const { internalApprovalSchema } = await import('@agent-os/types');
     const parsed = internalApprovalSchema.safeParse(request.body);
@@ -207,9 +216,7 @@ export const internalApprovalRoutes: FastifyPluginAsync = async (app) => {
       await getDatabase()
         .update(approvals)
         .set({ status: 'expired' })
-        .where(
-          and(eq(approvals.id, request.params.approvalId), eq(approvals.status, 'pending')),
-        );
+        .where(and(eq(approvals.id, request.params.approvalId), eq(approvals.status, 'pending')));
 
       return { status: 'expired' };
     },

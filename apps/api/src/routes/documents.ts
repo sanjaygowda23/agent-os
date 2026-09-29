@@ -3,6 +3,7 @@
  * `memories`; Section 12 sidebar: Knowledge).
  */
 import {
+  agents,
   and,
   asc,
   chunks,
@@ -162,14 +163,23 @@ const documentRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: requireRole('member') },
     async (request, reply) => {
       // chunks cascade with the document.
-      await getDatabase()
+      const [deleted] = await getDatabase()
         .delete(documents)
         .where(
           and(
             eq(documents.id, request.params.documentId),
             eq(documents.workspaceId, request.workspace!.id),
           ),
-        );
+        )
+        .returning({ id: documents.id });
+
+      // Nothing matched: not in this workspace, or already gone. A 204 would
+      // report a delete that did not happen.
+      if (!deleted) {
+        return reply
+          .status(404)
+          .send({ error: { code: 'document_not_found', message: 'Document not found.' } });
+      }
 
       return reply.status(204).send();
     },
@@ -222,6 +232,26 @@ const documentRoutes: FastifyPluginAsync = async (app) => {
       });
     }
 
+    // The agent must be this workspace's. The id is a foreign key, so the
+    // database accepted any agent at all - including another tenant's - and
+    // the memory then pointed across the boundary. Checked before embedding,
+    // so a refused request costs no embedding call.
+    if (parsed.data.agentId) {
+      const [agent] = await getDatabase()
+        .select({ id: agents.id })
+        .from(agents)
+        .where(
+          and(eq(agents.id, parsed.data.agentId), eq(agents.workspaceId, request.workspace!.id)),
+        )
+        .limit(1);
+
+      if (!agent) {
+        return reply
+          .status(404)
+          .send({ error: { code: 'agent_not_found', message: 'Agent not found.' } });
+      }
+    }
+
     let embedding: number[] | undefined;
     try {
       [embedding] = await embedTexts([parsed.data.content]);
@@ -264,14 +294,21 @@ const documentRoutes: FastifyPluginAsync = async (app) => {
     '/api/memories/:memoryId',
     { preHandler: requireRole('member') },
     async (request, reply) => {
-      await getDatabase()
+      const [deleted] = await getDatabase()
         .delete(memories)
         .where(
           and(
             eq(memories.id, request.params.memoryId),
             eq(memories.workspaceId, request.workspace!.id),
           ),
-        );
+        )
+        .returning({ id: memories.id });
+
+      if (!deleted) {
+        return reply
+          .status(404)
+          .send({ error: { code: 'memory_not_found', message: 'Memory not found.' } });
+      }
 
       return reply.status(204).send();
     },

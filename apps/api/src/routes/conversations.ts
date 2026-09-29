@@ -61,9 +61,7 @@ const conversationRoutes: FastifyPluginAsync = async (app) => {
     const [agent] = await db
       .select({ id: agents.id })
       .from(agents)
-      .where(
-        and(eq(agents.id, parsed.data.agentId), eq(agents.workspaceId, request.workspace!.id)),
-      )
+      .where(and(eq(agents.id, parsed.data.agentId), eq(agents.workspaceId, request.workspace!.id)))
       .limit(1);
 
     if (!agent) {
@@ -122,14 +120,23 @@ const conversationRoutes: FastifyPluginAsync = async (app) => {
     '/api/conversations/:conversationId',
     { preHandler: requireRole('member') },
     async (request, reply) => {
-      await getDatabase()
+      const [deleted] = await getDatabase()
         .delete(conversations)
         .where(
           and(
             eq(conversations.id, request.params.conversationId),
             eq(conversations.workspaceId, request.workspace!.id),
           ),
-        );
+        )
+        .returning({ id: conversations.id });
+
+      // Nothing matched: not in this workspace, or already gone. A 204 would
+      // report a delete that did not happen.
+      if (!deleted) {
+        return reply.status(404).send({
+          error: { code: 'conversation_not_found', message: 'Conversation not found.' },
+        });
+      }
 
       return reply.status(204).send();
     },

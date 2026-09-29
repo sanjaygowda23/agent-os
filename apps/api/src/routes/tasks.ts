@@ -157,13 +157,25 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
     '/api/tasks/:taskId',
     { preHandler: requireRole('member') },
     async (request, reply) => {
-      await removeSchedule(request.params.taskId).catch(() => undefined);
-
-      await getDatabase()
+      const [deleted] = await getDatabase()
         .delete(tasks)
         .where(
           and(eq(tasks.id, request.params.taskId), eq(tasks.workspaceId, request.workspace!.id)),
-        );
+        )
+        .returning({ id: tasks.id });
+
+      // Nothing matched: not in this workspace, or already gone. Saying 204
+      // would tell the caller a delete happened that did not.
+      if (!deleted) {
+        return reply
+          .status(404)
+          .send({ error: { code: 'task_not_found', message: 'Task not found.' } });
+      }
+
+      // Only now, once the task is known to be this workspace's. The schedule
+      // is found by task id alone, so removing it first let any member of any
+      // workspace stop another workspace's automation by naming its id.
+      await removeSchedule(deleted.id).catch(() => undefined);
 
       return reply.status(204).send();
     },
@@ -323,12 +335,16 @@ const taskRoutes: FastifyPluginAsync = async (app) => {
       // object nothing pointed at any more. The row is already gone, so a
       // storage failure here is logged rather than reported: retrying the
       // delete would find no row, and the user's intent has been carried out.
-      if (deleted) {
-        const { deleteWorkspaceFile } = await import('../services/workspace-storage.js');
-        await deleteWorkspaceFile(workspaceId, deleted.storagePath).catch((error: unknown) =>
-          request.log.warn({ err: error }, 'artifact file could not be removed from storage'),
-        );
+      if (!deleted) {
+        return reply
+          .status(404)
+          .send({ error: { code: 'artifact_not_found', message: 'Artifact not found.' } });
       }
+
+      const { deleteWorkspaceFile } = await import('../services/workspace-storage.js');
+      await deleteWorkspaceFile(workspaceId, deleted.storagePath).catch((error: unknown) =>
+        request.log.warn({ err: error }, 'artifact file could not be removed from storage'),
+      );
 
       return reply.status(204).send();
     },
