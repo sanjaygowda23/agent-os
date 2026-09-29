@@ -9,11 +9,12 @@
 import { Download, FileImage, FileSpreadsheet, FileText, FolderOpen } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
+import { ConfirmDelete } from '@/components/confirm-delete';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ListSkeleton } from '@/components/ui/states';
-import { artifactDownloadUrl, useArtifacts } from '@/lib/operations';
+import { artifactDownloadUrl, useArtifacts, useDeleteArtifact } from '@/lib/operations';
 
 const KINDS: Record<string, { icon: LucideIcon; tone: BadgeProps['tone'] }> = {
   pdf: { icon: FileText, tone: 'danger' },
@@ -30,6 +31,7 @@ function formatBytes(bytes: number): string {
 
 export default function FilesPage() {
   const { data: artifacts, isLoading } = useArtifacts();
+  const remove = useDeleteArtifact();
 
   const totalBytes = (artifacts ?? []).reduce((sum, artifact) => sum + artifact.byteSize, 0);
 
@@ -100,6 +102,11 @@ export default function FilesPage() {
                     Download
                   </a>
                 </Button>
+                <ConfirmDelete
+                  question="Delete this file?"
+                  pending={remove.isPending && remove.variables === artifact.id}
+                  onConfirm={() => remove.mutate(artifact.id)}
+                />
               </li>
             );
           })}

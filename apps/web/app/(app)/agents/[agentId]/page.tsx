@@ -8,19 +8,27 @@
 import type { AgentRole } from '@agent-os/types';
 import { ArrowLeft, Bot, Check, FileText } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { AgentChat } from '@/components/agent-chat';
 import { AgentMemoryTab } from '@/components/agent-memory-tab';
 import { AgentToolsTab } from '@/components/agent-tools-tab';
+import { ConfirmDelete } from '@/components/confirm-delete';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { FieldError, FieldHint, Label } from '@/components/ui/label';
 import { EmptyState, ListSkeleton, Skeleton } from '@/components/ui/states';
-import { useAgent, useModels, useRuns, useUpdateAgent } from '@/lib/agents';
+import {
+  useAgent,
+  useConversations,
+  useDeleteAgent,
+  useModels,
+  useRuns,
+  useUpdateAgent,
+} from '@/lib/agents';
 import { cn } from '@/lib/utils';
 
 const TABS = ['Chat', 'Runs', 'Tools', 'Memory', 'Settings'] as const;
@@ -231,133 +239,173 @@ function SettingsTab({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Configuration</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={save} className="space-y-5">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Configuration</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={save} className="space-y-5">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="model">Model</Label>
+                <Select id="model" value={model} onChange={(event) => setModel(event.target.value)}>
+                  {catalog?.models.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="model">Model</Label>
-              <Select id="model" value={model} onChange={(event) => setModel(event.target.value)}>
-                {catalog?.models.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="prompt">System prompt</Label>
-            <Textarea
-              id="prompt"
-              rows={7}
-              value={systemPrompt}
-              onChange={(event) => setSystemPrompt(event.target.value)}
-            />
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="temperature">Temperature</Label>
-              <Input
-                id="temperature"
-                type="number"
-                min={0}
-                max={2}
-                step={0.1}
-                value={temperature}
-                onChange={(event) => setTemperature(Number(event.target.value))}
+              <Label htmlFor="prompt">System prompt</Label>
+              <Textarea
+                id="prompt"
+                rows={7}
+                value={systemPrompt}
+                onChange={(event) => setSystemPrompt(event.target.value)}
               />
-              <FieldHint>0 is deterministic, 2 is unpredictable.</FieldHint>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="iterations">Max loop iterations</Label>
-              <Input
-                id="iterations"
-                type="number"
-                min={1}
-                max={50}
-                value={maxIterations}
-                onChange={(event) => setMaxIterations(Number(event.target.value))}
-              />
-              <FieldHint>The run stops here even if the agent is not finished.</FieldHint>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="max-tokens">Max reply length</Label>
-              <Input
-                id="max-tokens"
-                type="number"
-                min={1}
-                max={200000}
-                value={maxTokens}
-                onChange={(event) => setMaxTokens(event.target.value)}
-                placeholder="Model default"
-              />
-              <FieldHint>
-                Tokens per reply. Blank uses the model&rsquo;s catalogue default.
-              </FieldHint>
-            </div>
-          </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="temperature">Temperature</Label>
+                <Input
+                  id="temperature"
+                  type="number"
+                  min={0}
+                  max={2}
+                  step={0.1}
+                  value={temperature}
+                  onChange={(event) => setTemperature(Number(event.target.value))}
+                />
+                <FieldHint>0 is deterministic, 2 is unpredictable.</FieldHint>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="iterations">Max loop iterations</Label>
+                <Input
+                  id="iterations"
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={maxIterations}
+                  onChange={(event) => setMaxIterations(Number(event.target.value))}
+                />
+                <FieldHint>The run stops here even if the agent is not finished.</FieldHint>
+              </div>
 
-          <label
-            className={cn(
-              'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
-              canDelegate
-                ? 'border-primary-muted bg-primary-subtle'
-                : 'border-border bg-card hover:border-border-strong',
-            )}
-          >
-            <span
+              <div className="space-y-2">
+                <Label htmlFor="max-tokens">Max reply length</Label>
+                <Input
+                  id="max-tokens"
+                  type="number"
+                  min={1}
+                  max={200000}
+                  value={maxTokens}
+                  onChange={(event) => setMaxTokens(event.target.value)}
+                  placeholder="Model default"
+                />
+                <FieldHint>
+                  Tokens per reply. Blank uses the model&rsquo;s catalogue default.
+                </FieldHint>
+              </div>
+            </div>
+
+            <label
               className={cn(
-                'mt-0.5 grid size-[18px] shrink-0 place-items-center rounded border transition-colors',
+                'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
                 canDelegate
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border-strong bg-card',
+                  ? 'border-primary-muted bg-primary-subtle'
+                  : 'border-border bg-card hover:border-border-strong',
               )}
             >
-              {canDelegate ? <Check className="size-3" strokeWidth={3} aria-hidden /> : null}
-            </span>
-            <input
-              type="checkbox"
-              className="sr-only"
-              checked={canDelegate}
-              onChange={(event) => setCanDelegate(event.target.checked)}
-            />
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">Can delegate to other agents</span>
-              <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-                Gives this agent a <code className="font-mono">delegate</code> tool over every other
-                agent in the workspace. It combines their results into its own answer.
+              <span
+                className={cn(
+                  'mt-0.5 grid size-[18px] shrink-0 place-items-center rounded border transition-colors',
+                  canDelegate
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border-strong bg-card',
+                )}
+              >
+                {canDelegate ? <Check className="size-3" strokeWidth={3} aria-hidden /> : null}
               </span>
-            </span>
-          </label>
-
-          {updateAgent.isError ? (
-            <FieldError>{(updateAgent.error as Error).message}</FieldError>
-          ) : null}
-
-          <div className="flex items-center gap-3">
-            <Button type="submit" loading={updateAgent.isPending}>
-              Save changes
-            </Button>
-            {updateAgent.isSuccess && !updateAgent.isPending ? (
-              <span className="flex items-center gap-1.5 text-xs font-medium text-success">
-                <Check className="size-3.5" aria-hidden />
-                Saved
+              <input
+                type="checkbox"
+                className="sr-only"
+                checked={canDelegate}
+                onChange={(event) => setCanDelegate(event.target.checked)}
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">Can delegate to other agents</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                  Gives this agent a <code className="font-mono">delegate</code> tool over every
+                  other agent in the workspace. It combines their results into its own answer.
+                </span>
               </span>
+            </label>
+
+            {updateAgent.isError ? (
+              <FieldError>{(updateAgent.error as Error).message}</FieldError>
             ) : null}
-          </div>
-        </form>
+
+            <div className="flex items-center gap-3">
+              <Button type="submit" loading={updateAgent.isPending}>
+                Save changes
+              </Button>
+              {updateAgent.isSuccess && !updateAgent.isPending ? (
+                <span className="flex items-center gap-1.5 text-xs font-medium text-success">
+                  <Check className="size-3.5" aria-hidden />
+                  Saved
+                </span>
+              ) : null}
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <DeleteAgentCard agentId={agentId} name={agent.name} />
+    </div>
+  );
+}
+
+/**
+ * Deleting is here, at the bottom of Settings, rather than on the agents list:
+ * it cascades to the agent's conversations, runs and tasks, so it belongs next
+ * to the configuration it destroys and away from a list you scroll quickly.
+ */
+function DeleteAgentCard({ agentId, name }: { agentId: string; name: string }) {
+  const router = useRouter();
+  const remove = useDeleteAgent();
+  const { data: conversations } = useConversations(agentId);
+  const count = conversations?.length ?? 0;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Delete agent</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Removes {name}
+          {count > 0 ? ` and its ${count} conversation${count === 1 ? '' : 's'}` : ''}, along with
+          its runs, tasks and tool settings. This cannot be undone.
+        </p>
+        <ConfirmDelete
+          label="Delete agent"
+          question={`Delete ${name}?`}
+          pending={remove.isPending}
+          onConfirm={() => remove.mutate(agentId, { onSuccess: () => router.push('/agents') })}
+        />
+        {remove.isError ? (
+          <p className="w-full text-sm text-destructive">{(remove.error as Error).message}</p>
+        ) : null}
       </CardContent>
     </Card>
   );
