@@ -579,7 +579,7 @@ export function AgentChat({
           </ul>
         ) : null}
 
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center gap-2">
           <input
             ref={fileRef}
             type="file"
