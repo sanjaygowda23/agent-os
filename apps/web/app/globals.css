@@ -365,3 +365,36 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/**
+ * React Flow ships its own light palette as --xy-* variables, so in dark mode
+ * the workflow canvas kept white zoom controls with near-white icons and a
+ * grey attribution patch. Pointing those variables at our tokens lets the
+ * canvas follow the theme toggle like everything else.
+ */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: hsl(var(--border-strong));
+  --xy-controls-button-background-color: hsl(var(--card));
+  --xy-controls-button-background-color-hover: hsl(var(--accent));
+  --xy-controls-button-color: hsl(var(--foreground));
+  --xy-controls-button-color-hover: hsl(var(--accent-foreground));
+  --xy-controls-button-border-color: hsl(var(--border));
+  --xy-controls-box-shadow: 0 1px 2px hsl(var(--foreground) / 0.08);
+  --xy-attribution-background-color: transparent;
+  --xy-edge-stroke: hsl(var(--border-strong));
+  --xy-edge-stroke-selected: hsl(var(--primary));
+  --xy-edge-label-background-color: hsl(var(--card));
+  --xy-handle-background-color: hsl(var(--muted-foreground));
+  --xy-selection-background-color: hsl(var(--primary) / 0.08);
+}
+
+.react-flow__controls {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+}
+
+.react-flow__attribution a {
+  color: hsl(var(--muted-foreground));
+}
