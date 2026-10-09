@@ -18,7 +18,7 @@ import { ListSkeleton } from '@/components/ui/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { FieldHint, Label } from '@/components/ui/label';
 import { WorkflowBuilder } from '@/components/workflow-builder';
 import { useAgents } from '@/lib/agents';
 import { useToolCatalog } from '@/lib/tools';
@@ -107,6 +107,15 @@ export default function WorkflowEditorPage() {
           onChange={(event) => setInput(event.target.value)}
           placeholder="Given to the first node, e.g. the topic to research."
         />
+        {/* Not a blocker: a tool-only workflow, or an agent whose instruction
+            already names the topic, needs no input. But the box clears on
+            every reload, and an agent run on nothing asks "which topic?" and
+            still reports success, so say so before Run rather than after. */}
+        {input.trim() === '' ? (
+          <FieldHint className="text-warning">
+            Empty. The first node will get only its own instruction.
+          </FieldHint>
+        ) : null}
       </div>
 
       <WorkflowBuilder
