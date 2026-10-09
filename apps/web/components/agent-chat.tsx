@@ -102,6 +102,16 @@ export function AgentChat({
    */
   const conversationRef = useRef<string | null>(initialConversationId);
 
+  /**
+   * Ids of the stored messages that existed when the pending one was sent.
+   *
+   * The API stores the user's message as the run starts, so any refetch
+   * mid-run (the new conversation id arriving, a window refocus) brings it
+   * back while `pending` still holds it, and the question showed twice. A
+   * stored user message outside this set is the pending one, landed.
+   */
+  const sentAgainstRef = useRef<Set<string>>(new Set());
+
   const { data: conversation } = useConversation(conversationId);
   const { data: conversations } = useConversations(agent.id);
 
@@ -317,6 +327,7 @@ export function AgentChat({
 
     setInput('');
     setAttachments([]);
+    sentAgainstRef.current = new Set((conversation?.messages ?? []).map((entry) => entry.id));
     setPending(message);
     setStreamed('');
     setActivity([]);
@@ -382,7 +393,11 @@ export function AgentChat({
   const visible = stored.filter(
     (message) => message.role === 'user' || message.role === 'assistant',
   );
-  const empty = visible.length === 0 && !pending && !streamed && !running;
+  const pendingStored =
+    pending !== null &&
+    stored.some((message) => message.role === 'user' && !sentAgainstRef.current.has(message.id));
+  const showPending = pending !== null && !pendingStored;
+  const empty = visible.length === 0 && !showPending && !streamed && !running;
 
   // Only worth offering once there is something to leave behind.
   const canStartNew = Boolean(conversationId) && visible.length > 0;
@@ -482,7 +497,7 @@ export function AgentChat({
         ))}
 
         {/* Shown until the stored transcript catches up and includes it. */}
-        {pending ? <Bubble role="user">{pending}</Bubble> : null}
+        {showPending ? <Bubble role="user">{pending}</Bubble> : null}
 
         {/* What the agent is doing right now, between the question and the
             answer. Indented under the reply it belongs to, so the transcript
