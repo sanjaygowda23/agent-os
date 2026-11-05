@@ -40,6 +40,12 @@ logger = logging.getLogger(__name__)
 # blow the context window.
 MAX_TOOL_RESULT_CHARS = 8_000
 
+# A model can degenerate into repeating one call until it hits its output
+# limit - gpt-4o-mini once emitted 248 identical `delegate` calls in a single
+# turn, and every one of them spawned sub-agents. Identical calls within a
+# turn run once, and no turn runs more than this many.
+MAX_TOOL_CALLS_PER_TURN = 10
+
 
 class _Sequencer:
     """Monotonic event numbering. Becomes run_events.seq."""
@@ -214,17 +220,30 @@ async def execute_run(
                 },
             )
 
+            tool_calls, dropped = _bound_tool_calls(completion.tool_calls)
+            if dropped:
+                logger.warning(
+                    "Run %s: dropped %d of %d tool calls in iteration %d "
+                    "(duplicates, or over the per-turn limit of %d)",
+                    request.run_id,
+                    dropped,
+                    len(completion.tool_calls),
+                    iteration,
+                    MAX_TOOL_CALLS_PER_TURN,
+                )
+
             yield seq.event(
                 "message_completed",
                 {
                     "iteration": iteration,
                     "content": completion.content,
-                    "toolCalls": [call.model_dump() for call in completion.tool_calls] or None,
+                    "toolCalls": [call.model_dump() for call in tool_calls] or None,
+                    **({"droppedToolCalls": dropped} if dropped else {}),
                 },
             )
 
             # --- no tool call: this is the final response -----------------
-            if not completion.tool_calls:
+            if not tool_calls:
                 yield seq.event(
                     "run_completed",
                     {
@@ -241,17 +260,19 @@ async def execute_run(
                 return
 
             # The assistant's tool-calling turn joins the conversation before
-            # the results do - the model must see what it asked for.
+            # the results do - the model must see what it asked for. Only the
+            # calls that will run go in: every one needs an answer, and
+            # providers cap how many a single message may carry.
             messages.append(
                 Message(
                     role="assistant",
                     content=completion.content,
-                    tool_calls=completion.tool_calls,
+                    tool_calls=tool_calls,
                 )
             )
 
             # --- execute tools, append results (Section 5, step 3) --------
-            for call in completion.tool_calls:
+            for call in tool_calls:
                 handle.raise_if_cancelled()
 
                 async for event in _run_tool_call(
@@ -297,6 +318,25 @@ async def execute_run(
             "run_failed",
             {"error": f"Runtime error: {error}", "iterations": iteration},
         )
+
+
+def _bound_tool_calls(calls: list[ToolCall]) -> tuple[list[ToolCall], int]:
+    """Drop repeated calls (same tool, same arguments) and cap the rest.
+
+    Returns the calls to run and how many were dropped.
+    """
+    kept: list[ToolCall] = []
+    seen: set[str] = set()
+
+    for call in calls:
+        key = call.name + "\x00" + json.dumps(call.arguments, sort_keys=True, default=str)
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(call)
+
+    kept = kept[:MAX_TOOL_CALLS_PER_TURN]
+    return kept, len(calls) - len(kept)
 
 
 async def _run_tool_call(

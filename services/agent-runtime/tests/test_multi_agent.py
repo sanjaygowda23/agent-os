@@ -579,3 +579,96 @@ async def test_a_sub_agent_inherits_the_approval_gate():
     # The gate was consulted, and the tool actually ran.
     assert asked == ["gated"]
     assert tool.ran is True
+
+
+# ===========================================================================
+# Per-run state keyed by run id
+# ===========================================================================
+
+
+async def test_parallel_tasks_for_one_agent_get_their_own_browser_session(monkeypatch):
+    """Browser sessions are keyed by run id, and main.py closes only the
+    top-level run's. Each sub-agent must close its own, and two tasks for the
+    same agent must not share one - the first to finish would close the page
+    the other is still using.
+    """
+    import agents.supervisor as supervisor
+
+    closed: list[str] = []
+
+    async def close(run_id: str) -> None:
+        closed.append(run_id)
+
+    monkeypatch.setattr(supervisor.browser_sessions, "close", close)
+
+    provider = RoutedProvider(
+        {
+            "Supervisor": [
+                delegation_call(("Ada", "first"), ("Ada", "second")),
+                CompletionResult(content="Both done."),
+            ],
+            "Ada": [CompletionResult(content="one"), CompletionResult(content="two")],
+        }
+    )
+
+    events = await run(supervisor_request([sub("Ada", "researcher")]), provider)
+
+    assert events[-1].type == "run_completed"
+    assert sorted(closed) == ["run-1:Ada:1:0", "run-1:Ada:1:1"]
+
+
+async def test_a_failed_sub_agent_still_closes_its_browser_session(monkeypatch):
+    import agents.supervisor as supervisor
+
+    closed: list[str] = []
+
+    async def close(run_id: str) -> None:
+        closed.append(run_id)
+
+    monkeypatch.setattr(supervisor.browser_sessions, "close", close)
+
+    provider = RoutedProvider(
+        {
+            "Supervisor": [
+                delegation_call(("Ada", "fail")),
+                CompletionResult(content="Ada failed."),
+            ],
+            # No scripted turns: Ada's run fails on its first model call.
+            "Ada": [],
+        }
+    )
+
+    events = await run(supervisor_request([sub("Ada", "researcher")]), provider)
+
+    assert events[-1].type == "run_completed"
+    assert closed == ["run-1:Ada:1:0"]
+
+
+async def test_memory_save_in_a_sub_agent_records_the_root_run():
+    """A sub-agent's own run id is composite and not a row in `runs`; the
+    control plane validates sourceRunId as a UUID and refused it, so a
+    delegated agent could never save a memory.
+    """
+    from memory.embeddings import HashingEmbeddings
+    from tools.knowledge import MemorySaveTool
+
+    saved: list[dict] = []
+
+    class Retrieval:
+        async def save_memory(self, **kwargs):
+            saved.append(kwargs)
+            return "memory-1"
+
+    tool = MemorySaveTool(embeddings=HashingEmbeddings(), retrieval=Retrieval())
+    context = ToolContext(
+        run_id="11111111-1111-1111-1111-111111111111:Ada:1:0",
+        workspace_id="ws-1",
+        agent_id="agent-Ada",
+        iteration=1,
+        root_run_id="11111111-1111-1111-1111-111111111111",
+    )
+
+    result = await tool.execute({"content": "The user prefers PDF reports."}, context)
+
+    assert result["memoryId"] == "memory-1"
+    assert saved[0]["source_run_id"] == "11111111-1111-1111-1111-111111111111"

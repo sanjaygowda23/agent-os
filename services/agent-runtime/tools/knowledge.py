@@ -155,7 +155,10 @@ class MemorySaveTool(AgentTool):
                 embedding=vector,
                 kind="semantic",
                 importance=float(importance),
-                source_run_id=context.run_id,
+                # The top-level run: inside a delegated sub-agent `run_id` is
+                # composite, which is not a row in `runs`, and the control
+                # plane rejects it as a non-UUID.
+                source_run_id=context.storage_run_id,
             )
         except RetrievalError as error:
             raise ToolError(str(error)) from error

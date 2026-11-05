@@ -793,7 +793,7 @@ export interface Artifact {
 
 export const internalArtifactSchema = z.object({
   workspaceId: z.string().uuid(),
-  // A sub-agent's run id is composite ("parent:agent:iteration"), so anything
+  // A sub-agent's run id is composite ("parent:agent:iteration:task"), so anything
   // that is not a plain uuid is stored as null rather than rejected.
   runId: z
     .string()

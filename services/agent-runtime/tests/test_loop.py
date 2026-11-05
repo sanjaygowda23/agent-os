@@ -202,6 +202,66 @@ async def test_executes_tool_then_calls_the_model_again():
     assert "ping" in second_call[-1].content
 
 
+async def test_identical_calls_in_one_turn_run_once():
+    tool = EchoTool()
+    provider = ScriptedProvider(
+        [
+            CompletionResult(
+                content="",
+                tool_calls=[
+                    ToolCall(id="call-1", name="echo", arguments={"value": "ping"}),
+                    ToolCall(id="call-2", name="echo", arguments={"value": "ping"}),
+                    ToolCall(id="call-3", name="echo", arguments={"value": "pong"}),
+                ],
+            ),
+            CompletionResult(content="done"),
+        ]
+    )
+
+    events = await collect(
+        make_request(tools=[tool_definition("echo")]), provider, ToolRegistry([tool])
+    )
+
+    assert tool.calls == [{"value": "ping"}, {"value": "pong"}]
+    assert [e.data["toolCallId"] for e in events if e.type == "tool_call"] == ["call-1", "call-3"]
+
+    # The turn sent back carries only the calls that ran, each answered -
+    # a provider rejects a tool call that has no result.
+    assistant = next(m for m in provider.calls[1] if m.role == "assistant")
+    assert [c.id for c in assistant.tool_calls] == ["call-1", "call-3"]
+    assert [m.tool_call_id for m in provider.calls[1] if m.role == "tool"] == ["call-1", "call-3"]
+
+    completed = next(e for e in events if e.type == "message_completed")
+    assert completed.data["droppedToolCalls"] == 1
+
+
+async def test_a_runaway_turn_is_capped():
+    """gpt-4o-mini once returned 376 tool calls in one turn; OpenAI rejects
+    a message carrying more than 128, so the overflow must not be sent back."""
+    from executor.loop import MAX_TOOL_CALLS_PER_TURN
+
+    tool = EchoTool()
+    calls = [
+        ToolCall(id=f"call-{i}", name="echo", arguments={"value": str(i)})
+        for i in range(200)
+    ]
+    provider = ScriptedProvider(
+        [CompletionResult(content="", tool_calls=calls), CompletionResult(content="done")]
+    )
+
+    events = await collect(
+        make_request(tools=[tool_definition("echo")]), provider, ToolRegistry([tool])
+    )
+
+    assert len(tool.calls) == MAX_TOOL_CALLS_PER_TURN
+    assert sum(1 for e in events if e.type == "tool_call") == MAX_TOOL_CALLS_PER_TURN
+    assert events[-1].type == "run_completed"
+
+    assistant = next(m for m in provider.calls[1] if m.role == "assistant")
+    assert len(assistant.tool_calls) == MAX_TOOL_CALLS_PER_TURN
+    assert sum(1 for m in provider.calls[1] if m.role == "tool") == MAX_TOOL_CALLS_PER_TURN
+
+
 async def test_tool_failure_is_fed_back_not_fatal():
     registry = ToolRegistry([ExplodingTool()])
     provider = ScriptedProvider(
