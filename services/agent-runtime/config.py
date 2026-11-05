@@ -95,6 +95,10 @@ class Settings(BaseSettings):
     # Must match vector(N) in the latest embedding migration (0008); changing
     # it needs a migration, because the width is a schema contract.
     embedding_dim: int = 1024
+    # Ask the model for exactly `embedding_dim` numbers. OpenAI's
+    # text-embedding-3 models are 1536/3072 wide by default but accept a
+    # `dimensions` field; Ollama and Voyage do not, so this is opt-in.
+    embedding_request_dimensions: bool = False
 
     # The control plane, for retrieval callbacks. The runtime holds no database
     # connection (decisions/0005), so vector search goes back through the API.
