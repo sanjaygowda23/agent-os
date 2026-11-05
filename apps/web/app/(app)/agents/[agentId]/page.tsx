@@ -306,14 +306,14 @@ function SettingsTab({
                 <Input
                   id="max-tokens"
                   type="number"
-                  min={1}
+                  min={256}
                   max={200000}
                   value={maxTokens}
                   onChange={(event) => setMaxTokens(event.target.value)}
                   placeholder="Model default"
                 />
                 <FieldHint>
-                  Tokens per reply. Blank uses the model&rsquo;s catalogue default.
+                  Tokens per reply, at least 256. Blank uses the model&rsquo;s catalogue default.
                 </FieldHint>
               </div>
             </div>

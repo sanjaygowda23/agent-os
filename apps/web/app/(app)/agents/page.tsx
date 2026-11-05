@@ -165,7 +165,7 @@ export default function AgentsPage() {
                   <Input
                     id="agent-max-tokens"
                     type="number"
-                    min={1}
+                    min={256}
                     max={200000}
                     value={maxTokens}
                     onChange={(event) => setMaxTokens(event.target.value)}
@@ -173,8 +173,9 @@ export default function AgentsPage() {
                     aria-describedby="agent-max-tokens-hint"
                   />
                   <FieldHint id="agent-max-tokens-hint">
-                    Tokens per reply. Leave blank to use the model&rsquo;s default — some gateways
-                    reserve credit for the whole output window and refuse the call without one.
+                    Tokens per reply, at least 256. Leave blank to use the model&rsquo;s default —
+                    some gateways reserve credit for the whole output window and refuse the call
+                    without one.
                   </FieldHint>
                 </div>
               </div>
