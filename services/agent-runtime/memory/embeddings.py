@@ -11,6 +11,7 @@ See docs/decisions/0011-embedding-provider.md.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import math
@@ -29,6 +30,26 @@ EMBEDDING_DIM = 1024
 # Providers reject oversized batches; chunking a large document can easily
 # exceed them.
 MAX_BATCH = 64
+
+# A rate limit is usually seconds away from clearing - a free tier allows a
+# few requests a minute, and one supervisor run embeds several queries at once.
+# Failing immediately made agents answer "I cannot access that document". The
+# waits stay under a tool's default 30s timeout, so a search slows down rather
+# than being cut off.
+RATE_LIMIT_DELAYS_S = (4.0, 8.0, 12.0)
+MAX_RETRY_AFTER_S = 15.0
+
+# Replaced in tests so they do not actually wait.
+_sleep = asyncio.sleep
+
+
+def _retry_delay(response: httpx.Response, attempt: int) -> float:
+    """How long to wait before retry `attempt`: Retry-After if usable, else the schedule."""
+    header = response.headers.get("retry-after", "")
+    try:
+        return min(max(float(header), 0.0), MAX_RETRY_AFTER_S)
+    except ValueError:
+        return RATE_LIMIT_DELAYS_S[attempt]
 
 
 class EmbeddingError(RuntimeError):
@@ -82,14 +103,22 @@ class OpenAICompatibleEmbeddings(EmbeddingProvider):
             for start in range(0, len(texts), MAX_BATCH):
                 batch = texts[start : start + MAX_BATCH]
 
-                try:
-                    response = await client.post(
-                        f"{self._settings.embedding_base_url}/embeddings",
-                        headers=self._headers(),
-                        json={"model": self._settings.embedding_model, "input": batch},
-                    )
-                except httpx.HTTPError as error:
-                    raise EmbeddingError(f"Embedding request failed: {error}") from error
+                for attempt in range(len(RATE_LIMIT_DELAYS_S) + 1):
+                    try:
+                        response = await client.post(
+                            f"{self._settings.embedding_base_url}/embeddings",
+                            headers=self._headers(),
+                            json={"model": self._settings.embedding_model, "input": batch},
+                        )
+                    except httpx.HTTPError as error:
+                        raise EmbeddingError(f"Embedding request failed: {error}") from error
+
+                    if response.status_code != 429 or attempt == len(RATE_LIMIT_DELAYS_S):
+                        break
+
+                    delay = _retry_delay(response, attempt)
+                    logger.info("Embedding rate-limited; retrying in %.1fs", delay)
+                    await _sleep(delay)
 
                 if response.status_code >= 400:
                     body = response.text[:300]
