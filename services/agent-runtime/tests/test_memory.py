@@ -325,6 +325,55 @@ async def test_http_failure_becomes_an_embedding_error():
         await OpenAICompatibleEmbeddings(settings_for(), client=client).embed(["a"])
 
 
+def _no_wait(monkeypatch) -> list[float]:
+    import memory.embeddings as module
+
+    waits: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr(module, "_sleep", fake_sleep)
+    return waits
+
+
+async def test_rate_limit_is_retried_then_succeeds(monkeypatch):
+    waits = _no_wait(monkeypatch)
+    responses = iter(
+        [
+            httpx.Response(429, text="slow down"),
+            httpx.Response(429, text="slow down", headers={"retry-after": "2"}),
+            httpx.Response(200, json={"data": [{"index": 0, "embedding": [1.0, 0.0, 0.0, 0.0]}]}),
+        ]
+    )
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: next(responses)))
+    vectors = await OpenAICompatibleEmbeddings(settings_for(), client=client).embed(["a"])
+
+    assert vectors[0] == pytest.approx([1.0, 0.0, 0.0, 0.0])
+    # The schedule first, then the provider's own Retry-After.
+    assert waits == [4.0, 2.0]
+
+
+async def test_persistent_rate_limit_still_fails(monkeypatch):
+    waits = _no_wait(monkeypatch)
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(429, text="quota exceeded")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    with pytest.raises(EmbeddingError, match="429"):
+        await OpenAICompatibleEmbeddings(settings_for(), client=client).embed(["a"])
+
+    assert calls == 4
+    # Bounded, and under a tool's default 30s timeout.
+    assert sum(waits) < 30
+
+
 async def test_empty_input_makes_no_request():
     assert await OpenAICompatibleEmbeddings(settings_for()).embed([]) == []
 

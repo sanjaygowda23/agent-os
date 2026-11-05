@@ -240,7 +240,13 @@ async function awaitApproval(
     })
     .returning({ id: approvals.id });
 
-  await db.update(runs).set({ status: 'awaiting_approval' }).where(eq(runs.id, context.runId));
+  // Usage is otherwise only summed when the run ends, so a workflow paused
+  // here after real work read as 0 steps, 0 tokens, $0 for as long as it waited.
+  const usage = await childUsage(context.runId);
+  await db
+    .update(runs)
+    .set({ status: 'awaiting_approval', iterations: context.steps, ...usageColumns(usage) })
+    .where(eq(runs.id, context.runId));
 
   await emit(context, 'approval_requested', {
     iteration: context.steps,

@@ -1,6 +1,6 @@
 {
   "$comment": "Single source of truth for the model catalog. Read by packages/llm (TypeScript) and by services/agent-runtime/catalog.py (Python) so token/cost accounting cannot drift between them. `provider` selects which gateway serves the model - see LLM_PROVIDERS in the runtime config. Prices are USD per 1,000,000 tokens and change often, so treat them as estimates; Section 3 Phase 1 asks for 'estimated cost tracking'. A price of 0 means either genuinely free or not yet priced here, and cost tracking will report 0 for that model. `maxOutputTokens` caps a single reply when the agent sets no limit of its own, which Section 13 wants: some gateways reserve credit for the model's full output window up front and refuse the call.",
-  "defaultModel": "openai/gpt-4o-mini",
+  "defaultModel": "gpt-4o-mini",
   "models": [
     {
       "id": "openai/gpt-4o-mini",
@@ -67,6 +67,39 @@
       "supportsStreaming": true,
       "promptUsdPerMillion": 0.0,
       "completionUsdPerMillion": 0.0
+    },
+    {
+      "id": "gpt-4o-mini",
+      "maxOutputTokens": 16384,
+      "provider": "openai",
+      "label": "GPT-4o mini (OpenAI)",
+      "contextWindow": 128000,
+      "supportsTools": true,
+      "supportsStreaming": true,
+      "promptUsdPerMillion": 0.15,
+      "completionUsdPerMillion": 0.6
+    },
+    {
+      "id": "gpt-4.1-mini",
+      "maxOutputTokens": 32768,
+      "provider": "openai",
+      "label": "GPT-4.1 mini (OpenAI)",
+      "contextWindow": 1047576,
+      "supportsTools": true,
+      "supportsStreaming": true,
+      "promptUsdPerMillion": 0.4,
+      "completionUsdPerMillion": 1.6
+    },
+    {
+      "id": "gpt-4.1",
+      "maxOutputTokens": 32768,
+      "provider": "openai",
+      "label": "GPT-4.1 (OpenAI)",
+      "contextWindow": 1047576,
+      "supportsTools": true,
+      "supportsStreaming": true,
+      "promptUsdPerMillion": 2.0,
+      "completionUsdPerMillion": 8.0
     }
   ]
 }

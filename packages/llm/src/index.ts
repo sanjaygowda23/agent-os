@@ -17,7 +17,7 @@ import catalog from '../models.json';
 
 export interface ModelInfo {
   id: string;
-  /** Which gateway serves this model: openrouter, groq, google. */
+  /** Which gateway serves this model: openrouter, groq, google, openai. */
   provider: string;
   label: string;
   contextWindow: number;

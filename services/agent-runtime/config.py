@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     # for "model flexibility", so the abstraction routes per model rather than
     # pinning the whole runtime to one gateway - `provider` in
     # packages/llm/models.json selects which of these serves a given model.
-    # All three speak the OpenAI-compatible wire format, so one client covers
+    # All of them speak the OpenAI-compatible wire format, so one client covers
     # them; only the base URL and key differ.
     openrouter_api_key: str = ""
     llm_base_url: str = "https://openrouter.ai/api/v1"
@@ -50,6 +50,9 @@ class Settings(BaseSettings):
 
     google_api_key: str = ""
     google_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+
+    openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
 
     def gateway_for(self, provider: str) -> tuple[str, str]:
         """The base URL and API key serving a provider.
@@ -62,6 +65,7 @@ class Settings(BaseSettings):
             "openrouter": (self.llm_base_url, self.openrouter_api_key),
             "groq": (self.groq_base_url, self.groq_api_key),
             "google": (self.google_base_url, self.google_api_key),
+            "openai": (self.openai_base_url, self.openai_api_key),
         }
         return gateways.get(provider, (self.llm_base_url, self.openrouter_api_key))
 

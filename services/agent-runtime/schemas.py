@@ -141,7 +141,7 @@ class RunRequest(BaseModel):
     # 0 for a top-level run; a delegated run is its parent's depth + 1.
     depth: int = Field(default=0, ge=0, le=5)
     # The top-level run this belongs to. A sub-agent's own `run_id` is
-    # composite ("<parent>:<agent>:<iteration>") so the runtime can tell
+    # composite ("<parent>:<agent>:<iteration>:<task>") so the runtime can tell
     # nested executions apart, but it is not a row in `runs` - so anything
     # the control plane has to store against a run uses this instead.
     root_run_id: str = ""

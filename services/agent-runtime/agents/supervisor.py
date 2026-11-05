@@ -34,6 +34,7 @@ from catalog import estimate_cost_usd
 from llm_provider import LLMProvider
 from schemas import RunRequest, ToolPermissions
 from tools.base import AgentTool, ToolContext, ToolError
+from tools.browser import sessions as browser_sessions
 
 if TYPE_CHECKING:
     from tools.registry import ToolRegistry
@@ -184,7 +185,10 @@ class DelegateTool(AgentTool):
 
         # Phase 6: parallel agent execution.
         outcomes = await asyncio.gather(
-            *(self._run_sub_agent(name, task, context) for name, task in tasks),
+            *(
+                self._run_sub_agent(name, task, context, index)
+                for index, (name, task) in enumerate(tasks)
+            ),
             return_exceptions=True,
         )
 
@@ -232,7 +236,7 @@ class DelegateTool(AgentTool):
         }
 
     async def _run_sub_agent(
-        self, agent_name: str, task: str, context: ToolContext
+        self, agent_name: str, task: str, context: ToolContext, index: int = 0
     ) -> dict[str, Any]:
         """Run one sub-agent's own Section 5 loop to completion."""
         # Imported here to avoid a cycle: the loop builds this tool.
@@ -242,9 +246,10 @@ class DelegateTool(AgentTool):
         assert registered is not None  # validated in _parse_tasks
 
         sub_request = RunRequest(
-            # Distinct id so the runtime's cancellation registry can tell them
-            # apart; the events still land on the parent run's timeline.
-            run_id=f"{self._parent.run_id}:{agent_name}:{context.iteration}",
+            # Distinct per task, so two tasks for the same agent in one call do
+            # not share per-run state such as a browser session. The events
+            # still land on the parent run's timeline.
+            run_id=f"{self._parent.run_id}:{agent_name}:{context.iteration}:{index}",
             workspace_id=self._parent.workspace_id,
             agent=registered.spec.agent,
             # Section 6: its own context. The sub-agent gets the task, not the
@@ -265,43 +270,49 @@ class DelegateTool(AgentTool):
         iterations = 0
         failure: str | None = None
 
-        async for event in execute_run(
-            sub_request,
-            provider=self._provider,
-            registry=self._tool_registry,
-            # The parent's handle, so cancelling the parent cancels its
-            # children rather than orphaning them.
-            handle=self._handle,
-            # A sub-agent is a full agent: it gets the same approval gate,
-            # embeddings and retrieval the parent run has.
-            approvals=self._approvals,
-            embeddings=self._embeddings,
-            retrieval=self._retrieval,
-        ):
-            if event.type == "run_completed":
-                output = event.data.get("output", "")
-                iterations = event.data.get("iterations", 0)
+        try:
+            async for event in execute_run(
+                sub_request,
+                provider=self._provider,
+                registry=self._tool_registry,
+                # The parent's handle, so cancelling the parent cancels its
+                # children rather than orphaning them.
+                handle=self._handle,
+                # A sub-agent is a full agent: it gets the same approval gate,
+                # embeddings and retrieval the parent run has.
+                approvals=self._approvals,
+                embeddings=self._embeddings,
+                retrieval=self._retrieval,
+            ):
+                if event.type == "run_completed":
+                    output = event.data.get("output", "")
+                    iterations = event.data.get("iterations", 0)
 
-                usage = event.data.get("usage") or {}
-                # Section 3 Phase 1 asks for cost tracking of *the run*, and a
-                # sub-agent's tokens are part of what the run cost.
-                context.report_usage(
-                    usage.get("promptTokens", 0),
-                    usage.get("completionTokens", 0),
-                    estimate_cost_usd(
-                        registered.spec.agent.model,
+                    usage = event.data.get("usage") or {}
+                    # Section 3 Phase 1 asks for cost tracking of *the run*, and
+                    # a sub-agent's tokens are part of what the run cost.
+                    context.report_usage(
                         usage.get("promptTokens", 0),
                         usage.get("completionTokens", 0),
-                    ),
-                )
+                        estimate_cost_usd(
+                            registered.spec.agent.model,
+                            usage.get("promptTokens", 0),
+                            usage.get("completionTokens", 0),
+                        ),
+                    )
 
-            elif event.type == "run_failed":
-                failure = event.data.get("error", "The sub-agent failed.")
-                iterations = event.data.get("iterations", 0)
+                elif event.type == "run_failed":
+                    failure = event.data.get("error", "The sub-agent failed.")
+                    iterations = event.data.get("iterations", 0)
 
-            elif event.type == "run_cancelled":
-                failure = "Cancelled."
-                iterations = event.data.get("iterations", 0)
+                elif event.type == "run_cancelled":
+                    failure = "Cancelled."
+                    iterations = event.data.get("iterations", 0)
+        finally:
+            # Browser sessions are keyed by run id, and main.py only closes the
+            # top-level run's. Without this a sub-agent's Chromium outlived it
+            # until idle reclaim, holding one of the capped session slots.
+            await browser_sessions.close(sub_request.run_id)
 
         if failure is not None:
             raise ToolError(f"{agent_name}: {failure}")

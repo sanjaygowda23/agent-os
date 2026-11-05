@@ -378,6 +378,21 @@ async def test_a_wait_beyond_the_ceiling_fails_at_once():
     assert "429" in str(caught.value)
 
 
+async def test_an_exhausted_credit_balance_is_not_retried():
+    # OpenAI: retrying a billing 429 never restores access.
+    no_credit = (
+        '{"error":{"message":"You have no credits remaining.","type":"insufficient_quota",'
+        '"param":null,"code":"credit_balance_exhausted"}}'
+    )
+    provider, calls = provider_for_sequence([(429, no_credit), (200, REPLY)])
+
+    with pytest.raises(LLMError) as caught:
+        await drain(provider)
+
+    assert len(calls) == 1
+    assert "credit_balance_exhausted" in str(caught.value)
+
+
 async def test_gives_up_after_the_configured_retries():
     provider, calls = provider_for_sequence([(503, "unavailable")], llm_max_retries=2)
 
@@ -472,6 +487,8 @@ def routing_probe() -> tuple[OpenAICompatibleProvider, list[httpx.Request]]:
         groq_base_url="https://groq.test/v1",
         google_api_key="google-key",
         google_base_url="https://google.test/v1",
+        openai_api_key="openai-key",
+        openai_base_url="https://openai.test/v1",
     )
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     return OpenAICompatibleProvider(configured, client=client), seen
@@ -497,6 +514,7 @@ async def call_with_model(model: str) -> httpx.Request:
         ("openai/gpt-4o-mini", "router.test", "router-key"),
         ("openai/gpt-oss-120b", "groq.test", "groq-key"),
         ("gemini-3.6-flash", "google.test", "google-key"),
+        ("gpt-4o-mini", "openai.test", "openai-key"),
     ],
 )
 async def test_model_selects_its_gateway(model: str, host: str, key: str):

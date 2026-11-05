@@ -163,7 +163,7 @@ const internalRoutes: FastifyPluginAsync = async (app) => {
       });
     }
 
-    // A sub-agent's run id is 'parent:agent:iteration', which is not a row in
+    // A sub-agent's run id is 'parent:agent:iteration:task', which is not a row in
     // `runs`; the artifact is attributed to the parent run instead.
     const runId = parsed.data.runId ?? null;
 
