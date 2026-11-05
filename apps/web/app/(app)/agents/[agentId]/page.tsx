@@ -318,9 +318,13 @@ function SettingsTab({
               </div>
             </div>
 
+            {/* `relative` anchors the sr-only checkbox. Without it the input is
+                placed against the page, far below the scrolled <main>, and
+                focusing it on click scrolled the overflow-hidden shell up,
+                leaving a gap at the bottom of the window. */}
             <label
               className={cn(
-                'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
+                'relative flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
                 canDelegate
                   ? 'border-primary-muted bg-primary-subtle'
                   : 'border-border bg-card hover:border-border-strong',
