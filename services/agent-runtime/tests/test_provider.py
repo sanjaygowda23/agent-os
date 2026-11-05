@@ -472,6 +472,8 @@ def routing_probe() -> tuple[OpenAICompatibleProvider, list[httpx.Request]]:
         groq_base_url="https://groq.test/v1",
         google_api_key="google-key",
         google_base_url="https://google.test/v1",
+        openai_api_key="openai-key",
+        openai_base_url="https://openai.test/v1",
     )
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     return OpenAICompatibleProvider(configured, client=client), seen
@@ -497,6 +499,7 @@ async def call_with_model(model: str) -> httpx.Request:
         ("openai/gpt-4o-mini", "router.test", "router-key"),
         ("openai/gpt-oss-120b", "groq.test", "groq-key"),
         ("gemini-3.6-flash", "google.test", "google-key"),
+        ("gpt-4o-mini", "openai.test", "openai-key"),
     ],
 )
 async def test_model_selects_its_gateway(model: str, host: str, key: str):
