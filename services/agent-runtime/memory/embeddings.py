@@ -103,12 +103,16 @@ class OpenAICompatibleEmbeddings(EmbeddingProvider):
             for start in range(0, len(texts), MAX_BATCH):
                 batch = texts[start : start + MAX_BATCH]
 
+                body: dict[str, object] = {"model": self._settings.embedding_model, "input": batch}
+                if self._settings.embedding_request_dimensions:
+                    body["dimensions"] = self.dimension
+
                 for attempt in range(len(RATE_LIMIT_DELAYS_S) + 1):
                     try:
                         response = await client.post(
                             f"{self._settings.embedding_base_url}/embeddings",
                             headers=self._headers(),
-                            json={"model": self._settings.embedding_model, "input": batch},
+                            json=body,
                         )
                     except httpx.HTTPError as error:
                         raise EmbeddingError(f"Embedding request failed: {error}") from error

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 
 import httpx
 import pytest
@@ -313,6 +314,22 @@ async def test_dimension_mismatch_is_a_clear_error():
 
     with pytest.raises(EmbeddingError, match="1024"):
         await provider.embed(["a"])
+
+
+@pytest.mark.parametrize("request_dimensions", [True, False])
+async def test_dimensions_are_sent_only_when_asked(request_dimensions: bool):
+    """OpenAI needs `dimensions` to fit vector(N); Ollama and Voyage reject it."""
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"data": [{"index": 0, "embedding": [1.0, 0.0, 0.0, 0.0]}]})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    settings = settings_for(embedding_request_dimensions=request_dimensions)
+    await OpenAICompatibleEmbeddings(settings, client=client).embed(["a"])
+
+    assert sent[0].get("dimensions") == (4 if request_dimensions else None)
 
 
 async def test_http_failure_becomes_an_embedding_error():
