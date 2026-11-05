@@ -31,6 +31,14 @@ logger = logging.getLogger(__name__)
 # however often it is sent.
 RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 
+# A 429 that is about money rather than pace: no credit left, or a spend or
+# usage cap reached. OpenAI documents that retrying these never restores
+# access, so they fail at once instead of waiting out the retry budget.
+_BILLING_429 = re.compile(
+    r"insufficient_quota|credit_balance_exhausted|"
+    r"(?:organization|project)_(?:spend|usage)_limit_exceeded"
+)
+
 # "Please try again in 11.38s" (Groq), "Please retry in 9.74s" (Google),
 # and Google's structured "retryDelay": "9s".
 _RETRY_HINT = re.compile(
@@ -392,7 +400,9 @@ class OpenAICompatibleProvider(LLMProvider):
                     body = (await response.aread()).decode("utf-8", errors="replace")
                     message = f"{provider} request failed ({response.status_code}): {body[:500]}"
 
-                    if response.status_code in RETRYABLE_STATUSES:
+                    if response.status_code in RETRYABLE_STATUSES and not (
+                        response.status_code == 429 and _BILLING_429.search(body)
+                    ):
                         raise _RetryableLLMError(message, _retry_after(response, body, attempt_default=2.0))
                     raise LLMError(message)
 

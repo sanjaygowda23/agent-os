@@ -378,6 +378,21 @@ async def test_a_wait_beyond_the_ceiling_fails_at_once():
     assert "429" in str(caught.value)
 
 
+async def test_an_exhausted_credit_balance_is_not_retried():
+    # OpenAI: retrying a billing 429 never restores access.
+    no_credit = (
+        '{"error":{"message":"You have no credits remaining.","type":"insufficient_quota",'
+        '"param":null,"code":"credit_balance_exhausted"}}'
+    )
+    provider, calls = provider_for_sequence([(429, no_credit), (200, REPLY)])
+
+    with pytest.raises(LLMError) as caught:
+        await drain(provider)
+
+    assert len(calls) == 1
+    assert "credit_balance_exhausted" in str(caught.value)
+
+
 async def test_gives_up_after_the_configured_retries():
     provider, calls = provider_for_sequence([(503, "unavailable")], llm_max_retries=2)
 
