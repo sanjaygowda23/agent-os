@@ -163,7 +163,9 @@ export const createAgentSchema = z.object({
   systemPrompt: z.string().max(20000).default(''),
   model: z.string().min(1),
   temperature: z.number().min(0).max(2).default(0.7),
-  maxTokens: z.number().int().positive().max(200000).nullable().default(null),
+  // A floor, not just "positive": an agent saved with 1 had every reply cut
+  // off before a single word or tool call, and OpenAI rejects that with a 400.
+  maxTokens: z.number().int().min(256).max(200000).nullable().default(null),
   maxIterations: z.number().int().min(1).max(50).default(10),
   role: agentRoleSchema.default('custom'),
   canDelegate: z.boolean().default(false),
