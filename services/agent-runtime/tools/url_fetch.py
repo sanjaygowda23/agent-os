@@ -33,8 +33,33 @@ _WHITESPACE = re.compile(r"\n\s*\n\s*\n+")
 _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
 
+#: RFC 6052's well-known NAT64 prefix. An ISP running DNS64 answers AAAA
+#: queries for IPv4-only sites with 64:ff9b::<ipv4>; Python classes the whole
+#: range as reserved, which would block most of the web on such a network.
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _embedded_ipv4(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> ipaddress.IPv4Address | None:
+    """The IPv4 address an IPv6 address stands for, if it is a translation of one."""
+    if not isinstance(ip, ipaddress.IPv6Address):
+        return None
+    if ip.ipv4_mapped is not None:
+        return ip.ipv4_mapped
+    if ip in _NAT64:
+        return ipaddress.IPv4Address(int(ip) & 0xFFFF_FFFF)
+    return None
+
+
 def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    """Any address that is not ordinary public internet."""
+    """Any address that is not ordinary public internet.
+
+    A NAT64 or IPv4-mapped address is judged by the IPv4 address it carries, so
+    64:ff9b::7f00:1 is still loopback while 64:ff9b::<public ip> is allowed.
+    """
+    embedded = _embedded_ipv4(ip)
+    if embedded is not None:
+        return _is_blocked_ip(embedded)
+
     return (
         ip.is_private
         or ip.is_loopback

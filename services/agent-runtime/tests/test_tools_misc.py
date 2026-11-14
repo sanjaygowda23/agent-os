@@ -197,6 +197,39 @@ def test_private_and_loopback_addresses_are_refused(url, monkeypatch):
         assert_url_allowed(url)
 
 
+@pytest.mark.parametrize(
+    ("address", "blocked"),
+    [
+        # NAT64 (DNS64 ISPs) and IPv4-mapped addresses are judged by the IPv4
+        # address they carry: public stays allowed, internal stays refused.
+        ("64:ff9b::17d1:f864", False),   # 23.209.248.100
+        ("64:ff9b::7f00:1", True),       # 127.0.0.1
+        ("64:ff9b::a9fe:a9fe", True),    # 169.254.169.254, cloud metadata
+        ("64:ff9b::a00:5", True),        # 10.0.0.5
+        ("::ffff:8.8.8.8", False),
+        ("::ffff:192.168.1.1", True),
+    ],
+)
+def test_translated_ipv6_addresses_are_judged_by_their_ipv4(address, blocked):
+    import ipaddress
+
+    from tools.url_fetch import _is_blocked_ip
+
+    assert _is_blocked_ip(ipaddress.ip_address(address)) is blocked
+
+
+def test_a_nat64_answer_for_a_public_site_is_allowed(monkeypatch):
+    monkeypatch.setattr(get_settings(), "url_fetch_allow_private", False, raising=False)
+    monkeypatch.setattr(
+        "tools.url_fetch.socket.getaddrinfo",
+        lambda *a, **k: [
+            (None, None, None, "", ("23.209.248.100", 443)),
+            (None, None, None, "", ("64:ff9b::17d1:f864", 443, 0, 0)),
+        ],
+    )
+    assert_url_allowed("https://www.infosys.com/")
+
+
 @pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://example.com/x", "gopher://x/"])
 def test_non_http_schemes_are_refused(url):
     with pytest.raises(ToolError, match="http"):

@@ -214,6 +214,7 @@ def build_default_registry() -> ToolRegistry:
     from tools.data import DataProcessingTool
     from tools.files import FileListTool, FileReadTool, FileSearchTool, FileWriteTool
     from tools.knowledge import KnowledgeSearchTool, MemorySaveTool
+    from tools.market_data import build_market_data_tools
     from tools.url_fetch import UrlFetchTool
     from tools.web_search import WebSearchTool
 
@@ -234,5 +235,7 @@ def build_default_registry() -> ToolRegistry:
             *build_browser_tools(),
             # Section 3 Phase 7.
             *build_artifact_tools(),
+            # Stock market data: quotes, history, indicators, fundamentals.
+            *build_market_data_tools(),
         ]
     )
