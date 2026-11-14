@@ -144,7 +144,7 @@ export default function AboutPage() {
                 View on GitHub
                 <ArrowRight className="size-4" aria-hidden />
               </a>
-              <Link href="/sign-up" className="text-base underline underline-offset-4">
+              <Link href="/sign-up" className="inline-flex min-h-11 items-center text-base underline underline-offset-4">
                 Create a workspace
               </Link>
             </div>

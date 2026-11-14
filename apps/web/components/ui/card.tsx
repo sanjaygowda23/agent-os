@@ -38,9 +38,14 @@ const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
 );
 CardHeader.displayName = 'CardHeader';
 
+/*
+ * An h2: cards sit directly under the page's h1, and an h3 there made every
+ * console page skip a heading level, which is how screen-reader users jump
+ * between sections.
+ */
 const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h3
+    <h2
       ref={ref}
       className={cn('text-[15px] font-semibold leading-none tracking-[-0.011em]', className)}
       {...props}

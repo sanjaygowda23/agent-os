@@ -14,7 +14,7 @@ import { Wordmark } from '@/components/wordmark';
 export default function NotFound() {
   return (
     <div className="ink-field flex min-h-screen flex-col px-5 py-8 sm:px-8">
-      <Link href="/" className="flex w-fit items-center gap-2.5">
+      <Link href="/" className="-my-2.5 flex w-fit items-center gap-2.5 py-2.5">
         <Wordmark className="size-5 text-signal" />
         <span className="text-base font-semibold tracking-[-0.02em]">agent-os</span>
       </Link>
@@ -30,7 +30,7 @@ export default function NotFound() {
           </Button>
           <Link
             href="/"
-            className="text-base text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            className="inline-flex min-h-11 items-center text-base text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
             Home page
           </Link>

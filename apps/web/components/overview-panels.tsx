@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { StatusBadge } from '@/components/ui/badge';
+import { ago } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
 /**
@@ -14,18 +15,6 @@ import { cn } from '@/lib/utils';
  * run cost the most, and how spending moved across the week. Everything is
  * drawn from the runs the page already fetched; nothing here makes a request.
  */
-
-/** "4m ago", "3h ago", "2d ago". Coarse on purpose: this is a glance, not a log. */
-export function ago(date: Date | string | number, now = Date.now()) {
-  const seconds = Math.max(0, Math.round((now - new Date(date).getTime()) / 1000));
-  if (seconds < 60) return 'just now';
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  return `${days}d ago`;
-}
 
 /**
  * Recent runs, each with the agent that ran it, when, and a bar showing its

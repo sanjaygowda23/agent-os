@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { CookieNotice } from '@/components/cookie-notice';
-import { Reveal } from '@/components/marketing/reveal';
+import { Reveal, SmoothAnchors } from '@/components/marketing/reveal';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Wordmark } from '@/components/wordmark';
@@ -41,7 +41,8 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col">
       <header className="ink-field sticky top-0 z-50">
         <div className="mx-auto flex h-16 max-w-[92rem] items-center justify-between gap-6 px-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-2.5">
+          {/* -my/py: a 44px tap target without changing the bar's height. */}
+          <Link href="/" className="-my-2.5 flex items-center gap-2.5 py-2.5">
             <Wordmark className="size-5 text-signal" />
             <span className="text-base font-semibold tracking-[-0.02em]">agent-os</span>
           </Link>
@@ -130,6 +131,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
       </footer>
 
       <Reveal />
+      <SmoothAnchors />
       <CookieNotice />
     </div>
   );

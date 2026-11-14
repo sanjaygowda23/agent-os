@@ -19,7 +19,7 @@ import { RunTimeline } from '@/components/run-timeline';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Stat } from '@/components/ui/page-header';
+import { Stat, useDocumentTitle } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { useCancelRun } from '@/lib/agents';
 import { useRun, useRunEventsLive } from '@/lib/runs';
@@ -29,6 +29,7 @@ export default function RunDetailPage() {
   const runId = params.runId;
 
   const { data: run, isLoading } = useRun(runId);
+  useDocumentTitle(run ? `Run: ${run.input.slice(0, 40) || 'untitled'}` : null);
   const cancel = useCancelRun();
 
   // Only poll while the run can still change.

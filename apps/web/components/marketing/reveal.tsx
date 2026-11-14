@@ -39,6 +39,41 @@ export function Reveal() {
 }
 
 /**
+ * Glides to a section when a link points at it on the page already open
+ * ("/#ledger" while on "/"), instead of jumping.
+ *
+ * Done per click rather than with `scroll-behavior: smooth` on <html>: the
+ * global rule also animates the router's jump to the top on every page
+ * change, which reads as the page sliding away. Respects reduced motion, and
+ * leaves the hash in the address bar so the link can still be shared.
+ */
+export function SmoothAnchors() {
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
+      const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href*="#"]');
+      if (!link) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.pathname !== window.location.pathname || !url.hash) return;
+      const target = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+      if (!target) return;
+
+      event.preventDefault();
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      history.replaceState(null, '', url.hash);
+    };
+    // Capture phase: next/link handles the click in React's own listener and
+    // jumps to the hash itself, unless the click is already marked handled.
+    // Listening first, and marking it, is what lets the glide happen at all.
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
+
+  return null;
+}
+
+/**
  * The loop reader's scroll link: inks the line of the loop the reader has
  * scrolled to. Looks its target up by id so the listing itself can stay
  * server-rendered.

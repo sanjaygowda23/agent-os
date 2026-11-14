@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useEffect, type ReactNode } from 'react';
 
 import { Rolling } from '@/components/ui/rolling';
 import { cn } from '@/lib/utils';
@@ -24,6 +26,8 @@ export function PageHeader({
   actions?: ReactNode;
   className?: string;
 }) {
+  useDocumentTitle(title);
+
   return (
     <header className={cn('flex flex-wrap items-start justify-between gap-4', className)}>
       <div className="min-w-0 space-y-2">
@@ -47,6 +51,25 @@ export function PageHeader({
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
     </header>
   );
+}
+
+/**
+ * Names the browser tab after the page, "Agents · agent-os".
+ *
+ * Console pages are client components, which cannot export Next's metadata,
+ * so every one of them used to share the root title "agent-os" and a row of
+ * open tabs could not be told apart. Pages with their own header (a run, an
+ * agent) call this directly.
+ */
+export function useDocumentTitle(title: string | null | undefined) {
+  useEffect(() => {
+    if (!title) return;
+    const previous = document.title;
+    document.title = `${title} · agent-os`;
+    return () => {
+      document.title = previous;
+    };
+  }, [title]);
 }
 
 /** A labelled number. Used in the metric strips above lists. */

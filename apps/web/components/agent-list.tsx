@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 
-import { ago } from '@/components/overview-panels';
+import { ago } from '@/lib/time';
 import { Badge } from '@/components/ui/badge';
 import { Stat } from '@/components/ui/page-header';
 import { cn } from '@/lib/utils';

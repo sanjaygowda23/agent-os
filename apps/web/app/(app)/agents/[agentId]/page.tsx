@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { FieldError, FieldHint, Label } from '@/components/ui/label';
+import { useDocumentTitle } from '@/components/ui/page-header';
 import { EmptyState, ListSkeleton, Skeleton } from '@/components/ui/states';
 import {
   useAgent,
@@ -43,6 +44,7 @@ export default function AgentPage() {
 
   const [tab, setTab] = useState<Tab>('Chat');
   const { data, isLoading } = useAgent(agentId);
+  useDocumentTitle(data?.agent.name);
 
   if (isLoading) {
     return (

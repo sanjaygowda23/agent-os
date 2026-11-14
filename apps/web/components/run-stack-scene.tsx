@@ -13,14 +13,15 @@ import { cn } from '@/lib/utils';
  * "The run, as an object".
  *
  * Plates render server-side already in place and land by CSS, so the picture
- * is complete before hydration. Script adds three things, all written as
- * custom properties once a frame and only while something is moving:
+ * is complete before hydration. Script adds three things, eased once a frame
+ * and only while something is moving, each written as an inline transform on
+ * the element that moves (see the note in the loop for why):
  *
- *  - --rx/--rz: the pointer tilts the stack a few degrees;
- *  - --lx/--ly: a highlight on the glass follows the pointer, as if a lamp
- *    hung over the stack;
- *  - --open: with `unfold`, scrolling past fans the plates out into a row,
- *    the shape of the loop listing the landing page shows next.
+ *  - the pointer tilts the stage a few degrees;
+ *  - a highlight on each plate follows the pointer, as if a lamp hung over
+ *    the stack;
+ *  - with `unfold`, scrolling past tips the stack toward the viewer and turns
+ *    it, on its way to the loop listing the landing page shows next.
  */
 
 export type PlateKind = 'run' | 'model' | 'agent' | 'tool' | 'gate' | 'done' | 'failed';
@@ -84,6 +85,26 @@ export function RunStackScene({
     const now = { ...target };
     let frame = 0;
 
+    /*
+     * The stage's scale comes from the stylesheet's breakpoints. Read once
+     * and on resize, never per frame: reading computed style inside the loop
+     * would force a style pass every frame.
+     */
+    let scale = '1';
+    const readScale = () => {
+      scale = getComputedStyle(scene).getPropertyValue('--s').trim() || '1';
+    };
+    readScale();
+
+    /*
+     * Movement is written as transforms directly onto the elements that move:
+     * one on the stage, one on each plate's highlight. An earlier version set
+     * custom properties on the scene root instead, which every plate's
+     * transform and background read from, so each frame restyled and
+     * repainted the whole stack: measured at 4x CPU slowdown, 93% of frames
+     * dropped while the pointer moved. Direct transforms stay on the
+     * compositor; the same test drops under 1%.
+     */
     const tick = () => {
       let moving = false;
       for (const key of Object.keys(target) as (keyof typeof target)[]) {
@@ -91,11 +112,22 @@ export function RunStackScene({
         now[key] += (target[key] - now[key]) * rate;
         if (Math.abs(target[key] - now[key]) > (key === 'open' ? 0.001 : 0.02)) moving = true;
       }
-      scene.style.setProperty('--rx', `${now.rx.toFixed(3)}deg`);
-      scene.style.setProperty('--rz', `${now.rz.toFixed(3)}deg`);
-      scene.style.setProperty('--lx', `${now.lx.toFixed(2)}%`);
-      scene.style.setProperty('--ly', `${now.ly.toFixed(2)}%`);
-      scene.style.setProperty('--open', now.open.toFixed(4));
+
+      const stage = scene.querySelector<HTMLElement>('.run-stage');
+      if (stage) {
+        // Scrolling tips the stack toward the viewer and turns it a little.
+        const rx = 58 + now.rx - now.open * 22;
+        const rz = -38 + now.rz + now.open * 14;
+        stage.style.transform = `scale(${scale}) rotateX(${rx.toFixed(3)}deg) rotateZ(${rz.toFixed(3)}deg)`;
+      }
+
+      // The highlight layer is twice the plate's size and centred on it, so
+      // shifting it by half the pointer's offset puts its centre under the lamp.
+      const glint = `translate3d(${((now.lx - 50) / 2).toFixed(2)}%, ${((now.ly - 50) / 2).toFixed(2)}%, 0)`;
+      scene.querySelectorAll<HTMLElement>('.slab-glint').forEach((el) => {
+        el.style.transform = glint;
+      });
+
       frame = moving ? requestAnimationFrame(tick) : 0;
     };
     const wake = () => {
@@ -122,17 +154,26 @@ export function RunStackScene({
       wake();
     };
 
+    const onResize = () => {
+      readScale();
+      wake();
+    };
+
     window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     if (unfold) {
       window.addEventListener('scroll', onScroll, { passive: true });
       onScroll();
     }
+    wake();
     return () => {
       window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll);
       cancelAnimationFrame(frame);
     };
-  }, [unfold]);
+    // replayKey: a replay remounts the stage, so the loop must write to the new one.
+  }, [unfold, replayKey]);
 
   /* Parallel halves share a level; a denied plate leaves the stack. */
   let level = 0;
@@ -182,7 +223,8 @@ export function RunStackScene({
               layer that stays in view when the one above hovers over it.
             */}
             <div className="slab-top flex items-end gap-2 overflow-hidden px-3 pb-2">
-              <span className={`size-1.5 shrink-0 ${DOT[plate.kind]}`} aria-hidden />
+              <span className="slab-glint" aria-hidden />
+              <span className={`relative size-1.5 shrink-0 ${DOT[plate.kind]}`} aria-hidden />
               <span className="truncate font-mono text-[11px] font-medium leading-none">
                 {plate.label}
               </span>

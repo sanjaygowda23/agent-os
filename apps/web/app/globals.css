@@ -411,15 +411,18 @@
  * thread through the middle of the stack (the run executing) and the gated
  * plate gives off orange because it is the one waiting on a person.
  *
- * Plain CSS 3D, transforms and opacity only, no library. --rx/--rz follow
- * the pointer and --open follows the scroll; run-stack.tsx writes both once
- * a frame.
+ * Plain CSS 3D, transforms and opacity only, no library. Pointer and scroll
+ * movement is written by run-stack-scene.tsx as inline transforms on the
+ * stage and on each plate's .slab-glint, never as custom properties here:
+ * a custom property that every plate reads restyles and repaints the whole
+ * stack on each frame. The rule: nothing below may depend on a value that
+ * changes per frame.
  */
 .run-scene {
   --w: 280px;
   --dp: 176px;
   --t: 5px;
-  --gap: calc(25px + var(--open, 0) * 16px);
+  --gap: 25px;
   --step: calc(var(--t) + var(--gap));
   perspective: 1800px;
   perspective-origin: 50% 20%;
@@ -433,13 +436,13 @@
   height: var(--dp);
   margin-left: calc(var(--w) / -2);
   transform-style: preserve-3d;
-  transform: scale(var(--s, 1)) rotateX(calc(58deg + var(--rx, 0deg) - var(--open, 0) * 22deg))
-    rotateZ(calc(-38deg + var(--rz, 0deg) + var(--open, 0) * 14deg));
+  /* The resting pose; the scene script replaces it once it is running. */
+  transform: scale(var(--s, 1)) rotateX(58deg) rotateZ(-38deg);
   will-change: transform;
 }
 
 .slab {
-  --x: calc(var(--lvl) * var(--open, 0) * 26px);
+  --x: 0px;
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
@@ -467,17 +470,37 @@
   inset: 0;
   transform: translateZ(var(--t));
   background:
-    radial-gradient(
-      circle at var(--lx, 30%) var(--ly, 20%),
-      hsl(80 40% 98% / 0.16),
-      transparent 42%
-    ),
     linear-gradient(145deg, hsl(80 30% 96% / 0.08), transparent 46%),
     hsl(160 10% 13% / 0.78);
   box-shadow:
     inset 0 0 0 1px hsl(80 20% 92% / 0.14),
     inset 0 1px 0 0 hsl(80 30% 98% / 0.22);
   color: hsl(80 12% 92%);
+}
+
+/*
+ * The lamp. A soft highlight twice the plate's size, painted once and then
+ * only slid around by the scene script (translate3d), so following the
+ * pointer costs the compositor a move, not a repaint. The plate clips it.
+ */
+.slab-glint {
+  position: absolute;
+  left: -50%;
+  top: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle at center, hsl(80 40% 98% / 0.16), transparent 22%);
+  transform: translate3d(-10%, -15%, 0);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.slab[data-kind='gate'] .slab-glint {
+  background: radial-gradient(circle at center, hsl(40 100% 88% / 0.5), transparent 24%);
+}
+
+.slab-top > :not(.slab-glint) {
+  position: relative;
 }
 
 /* The lit edge. A thin bright line is what makes a plate look machined. */
@@ -538,11 +561,6 @@
 /* The gated step. Lit from inside, and it does not land until a person says so. */
 .slab[data-kind='gate'] .slab-top {
   background:
-    radial-gradient(
-      circle at var(--lx, 30%) var(--ly, 20%),
-      hsl(40 100% 88% / 0.5),
-      transparent 45%
-    ),
     linear-gradient(145deg, hsl(30 100% 75% / 0.35), transparent 55%),
     hsl(var(--signal) / 0.92);
   box-shadow:

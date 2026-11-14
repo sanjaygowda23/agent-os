@@ -78,7 +78,7 @@ function Hero() {
             </Button>
             <Link
               href="/#loop"
-              className="text-base text-muted-foreground underline-offset-4 transition-colors duration-200 hover:text-foreground hover:underline"
+              className="inline-flex min-h-11 items-center text-base text-muted-foreground underline-offset-4 transition-colors duration-200 hover:text-foreground hover:underline"
             >
               See how a run executes
             </Link>
@@ -614,7 +614,7 @@ function Closing() {
               Create a workspace
               <ArrowRight className="size-4" aria-hidden />
             </Link>
-            <Link href="/about" className="text-base underline underline-offset-4">
+            <Link href="/about" className="inline-flex min-h-11 items-center text-base underline underline-offset-4">
               Read how it is built
             </Link>
           </div>

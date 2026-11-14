@@ -71,6 +71,16 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     setActiveWorkspace(workspaces[0]!.id);
   }, [workspaces, activeWorkspaceId, setActiveWorkspace]);
 
+  /* The phone drawer closes on Escape, as every overlay should. */
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNavOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navOpen]);
+
   if (isPending || !session) {
     return (
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden">
