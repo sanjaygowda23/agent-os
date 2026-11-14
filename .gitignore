@@ -9,6 +9,9 @@ coverage/
 .env
 .env.local
 .env.*.local
+# Backups and variants of .env (".env.bak-redis-port") hold the same secrets.
+.env.*
+!.env.example
 
 *.log
 npm-debug.log*

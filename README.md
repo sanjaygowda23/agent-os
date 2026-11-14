@@ -35,10 +35,10 @@ See [`docs/architecture.md`](docs/architecture.md) for the build status table, [
 | Check                                        | Status                                  |
 | -------------------------------------------- | --------------------------------------- |
 | `pnpm -r typecheck` (8 projects)             | passes                                  |
-| `next build` (18 routes)                     | passes                                  |
+| `next build` (24 routes)                     | passes                                  |
 | `tsc -p tsconfig.build.json` (API)           | passes                                  |
-| API tests, against Postgres + a live runtime | 33 passing                              |
-| Agent runtime tests                          | 264 passing                             |
+| API tests, against Postgres + a live runtime | 46 passing                              |
+| Agent runtime tests                          | 330 passing                             |
 | Migrations 0001–0008 on a clean database     | apply cleanly; all 15 Section 10 tables |
 
 The API's integration tests need a database and skip without one:

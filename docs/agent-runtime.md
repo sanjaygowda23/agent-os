@@ -2,7 +2,7 @@
 
 Source of truth: roadmap Sections 4, 5 and 6.
 
-> **Status: built (Step 2).** The loop, provider abstraction, streaming, tool-calling path, run management and cancellation are implemented. Tools themselves are Step 3, so the registry is empty.
+> **Status: built (Step 2).** The loop, provider abstraction, streaming, tool-calling path, run management and cancellation are implemented. Step 3 then filled the registry; it now holds 17 tools.
 
 ## The loop (Section 5)
 
@@ -63,7 +63,7 @@ interface AgentTool {
 
 plus permissions, timeout and retry policy.
 
-The Python side of this interface exists now, in `tools/base.py`, and `tools/registry.py` enforces the timeout and retry policy for every tool uniformly. The registry is **empty** until Step 3 — deliberately, so that step adds tools without rewiring the loop. `packages/tool-sdk` is the TypeScript counterpart, also Step 3.
+The Python side of this interface exists now, in `tools/base.py`, and `tools/registry.py` enforces the timeout and retry policy for every tool uniformly. The registry started empty in Step 2, deliberately, so that Step 3 could add tools without rewiring the loop; it now holds 17. `packages/tool-sdk` is the TypeScript counterpart, also Step 3.
 
 `ToolContext` is deliberately narrow: run id, workspace id, agent id, iteration. No database handle, no filesystem root, no credentials — Section 7's "never expose unrestricted host access to an agent" starts at the type level.
 

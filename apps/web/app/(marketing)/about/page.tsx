@@ -159,8 +159,8 @@ const SHELL = 'mx-auto max-w-[92rem] px-5 sm:px-8';
 
 const FACTS = [
   ['15', 'database tables, multi-tenant on every row'],
-  ['264', 'agent runtime tests'],
-  ['33', 'API tests, against a real database'],
+  ['330', 'agent runtime tests'],
+  ['46', 'API tests, against a real database'],
   ['18', 'architecture decision records'],
 ] as const;
 

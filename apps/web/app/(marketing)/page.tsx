@@ -558,8 +558,8 @@ function Architecture() {
 }
 
 const FIGURES = [
-  ['264', 'runtime tests, with no network and no database'],
-  ['33', 'API tests, against PostgreSQL and a live runtime'],
+  ['330', 'runtime tests, with no network and no database'],
+  ['46', 'API tests, against PostgreSQL and a live runtime'],
   ['18', 'architecture decisions, written down'],
   ['15', 'tables, every row scoped to a workspace'],
 ] as const;
