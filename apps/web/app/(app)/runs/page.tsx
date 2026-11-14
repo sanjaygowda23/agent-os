@@ -102,7 +102,7 @@ export default function RunsPage() {
           hint={stats.active > 0 ? 'in flight now' : 'nothing running'}
         />
         <Stat label="Tokens" value={stats.tokens.toLocaleString()} />
-        <Stat label="Estimated cost" value={`$${stats.cost.toFixed(4)}`} hint="all time" />
+        <Stat label="Estimated cost" value={`$${stats.cost.toFixed(6)}`} hint="all time" />
       </div>
 
       <div className="relative">
@@ -184,13 +184,20 @@ export default function RunsPage() {
             >
               <Link
                 href={`/runs/${run.id}`}
-                className="group block rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:-translate-y-px hover:border-border-strong hover:shadow-elevated"
+                className="group block rounded-lg bg-card px-4 py-3.5 transition-colors duration-150 hover:bg-accent"
               >
                 <div className="flex items-start justify-between gap-3">
                   <p className="min-w-0 flex-1 truncate text-sm font-medium">
                     {run.input || <span className="text-muted-foreground">(no input)</span>}
                   </p>
-                  <StatusBadge status={run.status} className="shrink-0" />
+                  {/* Finished runs carry no badge, so the ones that need a look stand out. */}
+                  {run.status === 'completed' ? (
+                    <span className="tabular shrink-0 text-sm font-medium">
+                      ${Number(run.estimatedCostUsd).toFixed(6)}
+                    </span>
+                  ) : (
+                    <StatusBadge status={run.status} className="shrink-0" />
+                  )}
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

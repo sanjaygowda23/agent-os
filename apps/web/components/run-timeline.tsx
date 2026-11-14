@@ -33,7 +33,7 @@ import { useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /** One row in the timeline. A tool row carries both of its events. */
-interface TimelineEntry {
+export interface TimelineEntry {
   key: string;
   kind: 'started' | 'planning' | 'tool' | 'delegation' | 'approval' | 'message' | 'terminal';
   title: string;
@@ -306,7 +306,7 @@ function PayloadLabel({
   return (
     <p
       className={cn(
-        'text-[10px] font-semibold uppercase tracking-[0.1em]',
+        'text-xs font-medium',
         tone === 'danger' ? 'text-destructive' : 'text-muted-foreground',
       )}
     >

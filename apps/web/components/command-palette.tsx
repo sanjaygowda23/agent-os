@@ -230,7 +230,7 @@ export function CommandPalette() {
           ) : (
             Object.entries(groups).map(([group, items]) => (
               <div key={group} className="mb-1">
-                <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <p className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
                   {group}
                 </p>
                 {items.map((command) => {

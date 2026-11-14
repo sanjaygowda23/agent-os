@@ -28,6 +28,10 @@ const config: Config = {
           subtle: 'hsl(var(--primary-subtle))',
           muted: 'hsl(var(--primary-muted))',
         },
+        signal: {
+          DEFAULT: 'hsl(var(--signal))',
+          foreground: 'hsl(var(--signal-foreground))',
+        },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',
           foreground: 'hsl(var(--secondary-foreground))',
@@ -70,19 +74,19 @@ const config: Config = {
         },
       },
       borderRadius: {
-        xl: 'calc(var(--radius) + 4px)',
+        xl: 'calc(var(--radius) + 2px)',
         lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        md: 'calc(var(--radius) - 1px)',
+        sm: 'calc(var(--radius) - 2px)',
       },
       boxShadow: {
         /* Two-layer shadows: a tight contact shadow plus a wide soft one. A
            single blurred shadow reads as a drop shadow; two reads as depth. */
-        subtle: '0 1px 2px 0 hsl(224 44% 11% / 0.04), 0 1px 3px 0 hsl(224 44% 11% / 0.06)',
-        elevated: '0 1px 2px 0 hsl(224 44% 11% / 0.04), 0 8px 24px -6px hsl(224 44% 11% / 0.10)',
-        floating: '0 2px 4px 0 hsl(224 44% 11% / 0.04), 0 16px 48px -12px hsl(224 44% 11% / 0.18)',
-        ring: '0 0 0 1px hsl(var(--border)), 0 1px 2px 0 hsl(224 44% 11% / 0.05)',
-        glow: '0 0 0 1px hsl(var(--primary) / 0.28), 0 6px 24px -6px hsl(var(--primary) / 0.45)',
+        subtle: '0 0 0 0 transparent',
+        elevated: '0 0 0 0 transparent',
+        floating: '0 2px 4px 0 hsl(150 9% 6% / 0.06), 0 18px 44px -14px hsl(150 9% 6% / 0.28)',
+        ring: '0 0 0 1px hsl(var(--border))',
+        glow: '0 0 0 0 transparent',
       },
       transitionTimingFunction: {
         /* Decelerating. Things arrive rather than bounce. */

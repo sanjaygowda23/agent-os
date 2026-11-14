@@ -1,18 +1,18 @@
 'use client';
 
 import type { AgentRole } from '@agent-os/types';
-import { Bot, ChevronRight, Plus, Sparkles, X } from 'lucide-react';
+import { Bot, Plus, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldError, FieldHint, Label } from '@/components/ui/label';
 import { Input, Select, Textarea } from '@/components/ui/input';
+import { AgentLedger } from '@/components/agent-list';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ListSkeleton } from '@/components/ui/states';
-import { useAgents, useCreateAgent, useModels } from '@/lib/agents';
+import { useAgents, useCreateAgent, useModels, useRuns } from '@/lib/agents';
 import { cn } from '@/lib/utils';
 import { toast } from '@/stores/toast-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -34,6 +34,8 @@ const ROLES: { value: AgentRole; label: string; hint: string }[] = [
 export default function AgentsPage() {
   const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const { data: agents, isLoading } = useAgents();
+  // The ledger's usage figures come from the workspace's recent runs.
+  const { data: runs } = useRuns();
   const { data: catalog } = useModels();
   const createAgent = useCreateAgent();
 
@@ -261,48 +263,7 @@ export default function AgentsPage() {
           }
         />
       ) : (
-        <ul className="space-y-2.5">
-          {agents.map((agent, index) => (
-            <li
-              key={agent.id}
-              className="animate-in-up"
-              style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
-            >
-              <Link
-                href={`/agents/${agent.id}`}
-                className="group flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-3.5 shadow-subtle transition-all duration-150 ease-out hover:-translate-y-px hover:border-border-strong hover:shadow-elevated"
-              >
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary transition-transform duration-150 ease-out group-hover:scale-105">
-                  <Bot className="size-[18px]" aria-hidden />
-                </span>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-medium">{agent.name}</p>
-                    {agent.role !== 'custom' ? (
-                      <Badge tone="outline" size="sm" className="capitalize">
-                        {agent.role}
-                      </Badge>
-                    ) : null}
-                    {agent.canDelegate ? (
-                      <Badge tone="brand" size="sm">
-                        Delegates
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                    {agent.model}
-                  </p>
-                </div>
-
-                <ChevronRight
-                  className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-150 ease-out group-hover:translate-x-0.5 group-hover:text-foreground"
-                  aria-hidden
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <AgentLedger agents={agents} runs={runs ?? []} />
       )}
     </div>
   );

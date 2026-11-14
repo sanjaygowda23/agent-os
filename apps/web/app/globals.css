@@ -17,128 +17,141 @@
 
 @layer base {
   :root {
-    /*
-     * Native widgets — the <select> popup, autofill, scrollbars, date pickers
-     * — are drawn by the OS, not by us. Without this the browser falls back to
-     * the operating system's preference, so a machine set to dark renders an
-     * unreadable black dropdown list over our light page.
-     */
+    /* Native widgets follow the theme rather than the operating system. */
     color-scheme: light;
 
-    /* Ground and ink */
-    --background: 240 24% 99%;
-    --foreground: 224 44% 11%;
+    /*
+     * Paper and graphite. The ground is a cool off-white with a trace of
+     * green-grey, drafting paper rather than cream, and the ink is a graphite
+     * that leans the same way, so the two read as one material at two
+     * exposures.
+     */
+    --background: 80 9% 95%;
+    --foreground: 150 9% 8%;
 
-    /* Surfaces, in ascending elevation */
-    --surface: 240 20% 97%;
-    --card: 0 0% 100%;
-    --card-foreground: 224 44% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 224 44% 11%;
+    --surface: 80 8% 91.5%;
+    --card: 80 12% 98.5%;
+    --card-foreground: 150 9% 8%;
+    --popover: 80 12% 99%;
+    --popover-foreground: 150 9% 8%;
 
-    /* Brand: a cool indigo. Technical, not corporate-blue. */
-    --primary: 247 62% 56%;
-    --primary-foreground: 250 100% 99%;
-    --primary-subtle: 247 90% 97%;
-    --primary-muted: 247 45% 90%;
+    /*
+     * Interaction is ink, not a brand hue: a primary button is the darkest
+     * thing on the page. That leaves colour free to mean state.
+     */
+    --primary: 150 9% 10%;
+    --primary-foreground: 80 12% 96%;
+    --primary-subtle: 80 8% 89%;
+    --primary-muted: 80 7% 83%;
 
-    --secondary: 240 20% 96%;
-    --secondary-foreground: 224 40% 20%;
+    /*
+     * Signal: safety orange, the colour of a brake handle. It marks the one
+     * thing the product is for (the place a person steps in) and the focus
+     * ring. Never a fill for ordinary chrome.
+     */
+    --signal: 18 100% 50%;
+    --signal-foreground: 150 9% 6%;
 
-    --muted: 240 20% 96%;
-    --muted-foreground: 232 12% 46%;
+    --secondary: 80 8% 90%;
+    --secondary-foreground: 150 9% 14%;
 
-    --accent: 240 22% 95%;
-    --accent-foreground: 224 44% 14%;
+    --muted: 80 8% 90%;
+    --muted-foreground: 150 5% 34%;
+
+    --accent: 80 8% 88%;
+    --accent-foreground: 150 9% 10%;
 
     /* Run states. Each has a subtle fill for badges and a solid for icons. */
-    --success: 156 62% 34%;
-    --success-foreground: 150 80% 98%;
-    --success-subtle: 152 65% 95%;
+    --success: 152 58% 27%;
+    --success-foreground: 150 60% 97%;
+    --success-subtle: 140 30% 88%;
 
-    --warning: 32 84% 42%;
-    --warning-foreground: 40 90% 98%;
-    --warning-subtle: 40 90% 94%;
+    --warning: 38 96% 33%;
+    --warning-foreground: 40 90% 97%;
+    --warning-subtle: 44 78% 86%;
 
-    --destructive: 0 68% 48%;
-    --destructive-foreground: 0 90% 99%;
-    --destructive-subtle: 0 80% 96%;
+    --destructive: 4 72% 44%;
+    --destructive-foreground: 0 90% 98%;
+    --destructive-subtle: 8 60% 90%;
 
-    --info: 214 80% 48%;
-    --info-foreground: 210 90% 99%;
-    --info-subtle: 212 90% 96%;
+    --info: 204 72% 34%;
+    --info-foreground: 204 90% 98%;
+    --info-subtle: 200 38% 88%;
 
     /* Lines */
-    --border: 240 18% 91%;
-    --border-strong: 240 16% 84%;
-    --input: 240 18% 89%;
-    --ring: 247 62% 56%;
+    --border: 80 7% 84%;
+    --border-strong: 80 6% 74%;
+    --input: 80 7% 80%;
+    --ring: 18 100% 46%;
 
-    --radius: 0.625rem;
+    --radius: 0.25rem;
 
-    /* Chrome glass: sidebar, header, overlays. Never dense data rows. */
-    --glass: 0 0% 100% / 0.72;
-    --glass-border: 240 20% 100% / 0.6;
-
-    /* Ambient field behind auth and empty states. */
-    --aurora-1: 247 80% 72%;
-    --aurora-2: 199 85% 70%;
-    --aurora-3: 280 70% 76%;
+    /* Chrome is solid now; the token stays so existing markup keeps working. */
+    --glass: 80 9% 95%;
   }
 
-  .dark {
+  /*
+   * .ink-field paints a graphite field in either theme (the landing hero, the
+   * ledger) by re-declaring the same tokens the dark theme does, so anything
+   * inside it uses the ordinary class names.
+   */
+  .dark,
+  .ink-field {
     color-scheme: dark;
 
-    --background: 232 28% 8%;
-    --foreground: 220 30% 96%;
+    --background: 150 8% 6.5%;
+    --foreground: 80 12% 92%;
 
-    --surface: 232 25% 10%;
-    --card: 232 24% 12%;
-    --card-foreground: 220 30% 96%;
-    --popover: 232 26% 13%;
-    --popover-foreground: 220 30% 96%;
+    --surface: 150 7% 9%;
+    --card: 150 6% 11%;
+    --card-foreground: 80 12% 92%;
+    --popover: 150 6% 12.5%;
+    --popover-foreground: 80 12% 92%;
 
-    --primary: 247 82% 70%;
-    --primary-foreground: 240 40% 10%;
-    --primary-subtle: 247 40% 18%;
-    --primary-muted: 247 35% 26%;
+    --primary: 80 12% 92%;
+    --primary-foreground: 150 9% 7%;
+    --primary-subtle: 150 5% 16%;
+    --primary-muted: 150 5% 23%;
 
-    --secondary: 232 20% 17%;
-    --secondary-foreground: 220 30% 94%;
+    --signal: 18 100% 52%;
+    --signal-foreground: 150 9% 6%;
 
-    --muted: 232 20% 17%;
-    --muted-foreground: 226 14% 64%;
+    --secondary: 150 5% 15%;
+    --secondary-foreground: 80 12% 90%;
 
-    --accent: 232 20% 19%;
-    --accent-foreground: 220 30% 96%;
+    --muted: 150 5% 15%;
+    --muted-foreground: 90 5% 66%;
 
-    --success: 156 58% 52%;
-    --success-foreground: 155 60% 8%;
-    --success-subtle: 158 40% 16%;
+    --accent: 150 5% 17%;
+    --accent-foreground: 80 12% 92%;
 
-    --warning: 36 86% 62%;
-    --warning-foreground: 36 70% 10%;
-    --warning-subtle: 36 45% 18%;
+    --success: 150 52% 56%;
+    --success-foreground: 150 60% 7%;
+    --success-subtle: 150 30% 15%;
 
-    --destructive: 0 72% 62%;
-    --destructive-foreground: 0 60% 10%;
-    --destructive-subtle: 0 45% 20%;
+    --warning: 42 92% 58%;
+    --warning-foreground: 40 70% 8%;
+    --warning-subtle: 40 42% 16%;
 
-    --info: 210 90% 66%;
-    --info-foreground: 212 70% 10%;
-    --info-subtle: 212 50% 20%;
+    --destructive: 6 82% 64%;
+    --destructive-foreground: 0 60% 8%;
+    --destructive-subtle: 6 40% 18%;
 
-    --border: 232 18% 20%;
-    --border-strong: 232 16% 28%;
-    --input: 232 18% 22%;
-    --ring: 247 82% 70%;
+    --info: 202 70% 66%;
+    --info-foreground: 204 70% 8%;
+    --info-subtle: 204 36% 18%;
 
-    --glass: 232 26% 12% / 0.72;
-    --glass-border: 240 30% 60% / 0.14;
+    --border: 150 5% 18%;
+    --border-strong: 150 5% 27%;
+    --input: 150 5% 21%;
+    --ring: 18 100% 56%;
 
-    --aurora-1: 247 70% 46%;
-    --aurora-2: 199 75% 40%;
-    --aurora-3: 280 60% 46%;
+    --glass: 150 8% 6.5%;
+  }
+
+  .ink-field {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
   }
 
   * {
@@ -151,11 +164,6 @@
 
   body {
     @apply bg-background text-foreground;
-    font-feature-settings:
-      'cv02' 1,
-      'cv03' 1,
-      'cv04' 1,
-      'ss01' 1;
     text-rendering: optimizeLegibility;
   }
 
@@ -176,7 +184,7 @@
   }
 
   ::selection {
-    background-color: hsl(var(--primary) / 0.22);
+    background-color: hsl(var(--signal) / 0.3);
   }
 
   /* Scrollbars, so long timelines don't get a chunky OS bar down the middle. */
@@ -214,9 +222,7 @@
    * elegant and starts costing you legibility.
    */
   .glass {
-    background-color: hsl(var(--glass));
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    background-color: hsl(var(--background));
   }
 
   /**
@@ -228,71 +234,14 @@
     position: relative;
   }
 
-  .surface-raised::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding-top: 1px;
-    background: linear-gradient(to bottom, hsl(0 0% 100% / 0.6), transparent 40%);
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-
-  .dark .surface-raised::before {
-    background: linear-gradient(to bottom, hsl(0 0% 100% / 0.08), transparent 40%);
-  }
-
-  /**
-   * Slow-drifting colour field. Sits behind the auth screens and the empty
-   * dashboard — the only places with room for atmosphere. Three blurred
-   * radials rather than an image, so it costs nothing to download and adapts
-   * to the theme.
+  /*
+   * The blurred colour field and the faint grid are retired. The classes stay
+   * defined so markup that still names them renders nothing instead of
+   * something stale.
    */
-  .aurora {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-  }
-
-  .aurora::before,
-  .aurora::after {
-    content: '';
-    position: absolute;
-    width: 42rem;
-    height: 42rem;
-    border-radius: 9999px;
-    filter: blur(96px);
-    opacity: 0.5;
-    will-change: transform;
-  }
-
-  .aurora::before {
-    top: -14rem;
-    left: -10rem;
-    background: radial-gradient(circle, hsl(var(--aurora-1) / 0.55), transparent 68%);
-    animation: drift-a 22s ease-in-out infinite alternate;
-  }
-
-  .aurora::after {
-    bottom: -18rem;
-    right: -12rem;
-    background: radial-gradient(circle, hsl(var(--aurora-2) / 0.45), transparent 68%);
-    animation: drift-b 26s ease-in-out infinite alternate;
-  }
-
-  /* Faint grid, so the atmosphere still reads as an engineering tool. */
+  .aurora,
   .grid-field {
-    background-image:
-      linear-gradient(hsl(var(--border) / 0.7) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--border) / 0.7) 1px, transparent 1px);
-    background-size: 56px 56px;
-    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+    display: none;
   }
 
   /* A live run is the one thing on screen that should move on its own. */
@@ -313,18 +262,6 @@
   /* Rows and cards entering a list. Staggered by the caller. */
   .animate-in-up {
     animation: in-up 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-}
-
-@keyframes drift-a {
-  to {
-    transform: translate3d(6rem, 4rem, 0) scale(1.15);
-  }
-}
-
-@keyframes drift-b {
-  to {
-    transform: translate3d(-5rem, -3rem, 0) scale(1.1);
   }
 }
 
@@ -397,4 +334,467 @@
 
 .react-flow__attribution a {
   color: hsl(var(--muted-foreground));
+}
+
+/* ───────────────────────────── Public pages ───────────────────────────── */
+
+/**
+ * Display type for the public pages: set large and tight, two lines at most.
+ * The fluid sizes are arithmetic, not taste. The hero line is 15 characters
+ * a line, and 40px is the largest size that holds it on a 390px phone.
+ */
+.display-1 {
+  font-size: clamp(2.375rem, 6vw, 5.5rem);
+  font-weight: 600;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+}
+
+.display-2 {
+  font-size: clamp(2rem, 4.6vw, 4.25rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+/*
+ * The footer's name, set to the exact width of the column it sits in at any
+ * screen size. Sized in container units (the footer column is the container),
+ * not viewport units, so it cannot fall short of the right edge on a wide
+ * screen or run past it on a narrow one: "agent-os" in this face and tracking
+ * is 3.5em wide, and 28.4cqi of the column is 1/3.52 of it. The negative
+ * indent pulls the a's side bearing back so the ink, not the box, meets the
+ * column's left edge. Whole, not cropped: line-height 1 keeps the g's tail.
+ */
+.display-name-frame {
+  container-type: inline-size;
+}
+
+.display-name {
+  font-size: 28.4cqi;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.07em;
+  margin-left: -0.045em;
+  white-space: nowrap;
+}
+
+/**
+ * Entrances. The `js` class is set by the inline script in the root layout,
+ * so with scripting off nothing is ever hidden. Each part of a section
+ * carries its own delay through --d; the observer in <Reveal /> adds .is-in
+ * once and never removes it.
+ */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms),
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms);
+}
+
+.js [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/**
+ * The run, as an object.
+ *
+ * A run is a stack of steps, so the hero draws it as one: each step a thin
+ * plate of dark glass, floating a little above the one before it, in the
+ * order the loop emitted it. The plates are translucent so the run reads as
+ * one thing seen through its layers, and their front edges are lit so each
+ * layer has a hard, machined line rather than a painted side.
+ *
+ * Light is the one ornament, and it means something: a pulse climbs the
+ * thread through the middle of the stack (the run executing) and the gated
+ * plate gives off orange because it is the one waiting on a person.
+ *
+ * Plain CSS 3D, transforms and opacity only, no library. --rx/--rz follow
+ * the pointer and --open follows the scroll; run-stack.tsx writes both once
+ * a frame.
+ */
+.run-scene {
+  --w: 280px;
+  --dp: 176px;
+  --t: 5px;
+  --gap: calc(25px + var(--open, 0) * 16px);
+  --step: calc(var(--t) + var(--gap));
+  perspective: 1800px;
+  perspective-origin: 50% 20%;
+}
+
+.run-stage {
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  width: var(--w);
+  height: var(--dp);
+  margin-left: calc(var(--w) / -2);
+  transform-style: preserve-3d;
+  transform: scale(var(--s, 1)) rotateX(calc(58deg + var(--rx, 0deg) - var(--open, 0) * 22deg))
+    rotateZ(calc(-38deg + var(--rz, 0deg) + var(--open, 0) * 14deg));
+  will-change: transform;
+}
+
+.slab {
+  --x: calc(var(--lvl) * var(--open, 0) * 26px);
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translate3d(var(--x), 0, calc(var(--lvl) * var(--step)));
+  animation: slab-land 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 120ms + 250ms);
+}
+
+.slab[data-half='l'] {
+  right: 51.5%;
+}
+
+.slab[data-half='r'] {
+  left: 51.5%;
+}
+
+.slab-top,
+.slab-front,
+.slab-side {
+  position: absolute;
+}
+
+/* Smoked glass: dark, a little see-through, with a cold sheen from the top. */
+.slab-top {
+  inset: 0;
+  transform: translateZ(var(--t));
+  background:
+    radial-gradient(
+      circle at var(--lx, 30%) var(--ly, 20%),
+      hsl(80 40% 98% / 0.16),
+      transparent 42%
+    ),
+    linear-gradient(145deg, hsl(80 30% 96% / 0.08), transparent 46%),
+    hsl(160 10% 13% / 0.78);
+  box-shadow:
+    inset 0 0 0 1px hsl(80 20% 92% / 0.14),
+    inset 0 1px 0 0 hsl(80 30% 98% / 0.22);
+  color: hsl(80 12% 92%);
+}
+
+/* The lit edge. A thin bright line is what makes a plate look machined. */
+.slab-front {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--t);
+  transform-origin: bottom;
+  transform: rotateX(-90deg);
+  background-color: hsl(80 20% 88% / 0.55);
+  animation: edge-scan 4.8s ease-in-out infinite;
+  animation-delay: calc(var(--lvl) * 0.16s + 2s);
+}
+
+.slab-side {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--t);
+  transform-origin: left;
+  transform: rotateY(-90deg);
+  background-color: hsl(80 12% 70% / 0.22);
+}
+
+/* The platform the run stands on: wider, darker, lit from the stack above. */
+.slab[data-kind='base'] {
+  inset: -46px;
+  animation: none;
+}
+
+.slab[data-kind='base'] .slab-top {
+  background:
+    radial-gradient(closest-side, hsl(80 30% 92% / 0.09), transparent),
+    hsl(150 6% 9%);
+  box-shadow: inset 0 0 0 1px hsl(80 20% 92% / 0.08);
+}
+
+.slab[data-kind='base'] .slab-front {
+  background-color: hsl(80 12% 70% / 0.18);
+  animation: none;
+}
+
+.slab[data-kind='base'] .slab-side {
+  background-color: hsl(80 12% 70% / 0.08);
+}
+
+/* The finished step: the same glass, with a green edge. */
+.slab[data-kind='done'] .slab-front {
+  background-color: hsl(150 52% 56% / 0.9);
+}
+
+/* A step that failed: the same glass, with a red edge. */
+.slab[data-kind='failed'] .slab-front {
+  background-color: hsl(6 82% 64% / 0.95);
+}
+
+/* The gated step. Lit from inside, and it does not land until a person says so. */
+.slab[data-kind='gate'] .slab-top {
+  background:
+    radial-gradient(
+      circle at var(--lx, 30%) var(--ly, 20%),
+      hsl(40 100% 88% / 0.5),
+      transparent 45%
+    ),
+    linear-gradient(145deg, hsl(30 100% 75% / 0.35), transparent 55%),
+    hsl(var(--signal) / 0.92);
+  box-shadow:
+    inset 0 0 0 1px hsl(30 100% 80% / 0.6),
+    0 0 46px 6px hsl(var(--signal) / 0.45);
+  color: hsl(150 9% 6%);
+}
+
+.slab[data-kind='gate'] .slab-front {
+  background-color: hsl(30 100% 78%);
+  animation: none;
+}
+
+.slab[data-kind='gate'] .slab-side {
+  background-color: hsl(18 100% 40%);
+}
+
+.slab[data-state='held'] {
+  animation:
+    slab-land 0.9s cubic-bezier(0.16, 1, 0.3, 1) both,
+    slab-hold 2.8s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 120ms + 250ms), calc(var(--i) * 120ms + 1150ms);
+}
+
+.slab[data-state='held'] .slab-top {
+  animation: gate-breathe 2.8s ease-in-out infinite;
+}
+
+/*
+ * Opacity is animated on the faces, never on the slab: an element with an
+ * opacity below one is flattened by the browser, and a flattened slab loses
+ * its edges for as long as the animation holds it.
+ */
+.slab > div {
+  animation-name: face-in;
+  animation-duration: 0.45s;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+  animation-delay: calc(var(--i) * 120ms + 250ms);
+}
+
+.slab > .slab-front {
+  animation:
+    face-in 0.45s ease-out calc(var(--i) * 120ms + 250ms) both,
+    edge-scan 4.8s ease-in-out calc(var(--lvl) * 0.16s + 2s) infinite;
+}
+
+.slab[data-kind='base'] > div,
+.slab[data-kind='gate'] > .slab-front,
+.slab[data-kind='gate'] > .slab-side {
+  animation: none;
+}
+
+.slab[data-state='held'] > .slab-top {
+  animation:
+    face-in 0.45s ease-out calc(var(--i) * 120ms + 250ms) both,
+    gate-breathe 2.8s ease-in-out calc(var(--i) * 120ms + 1150ms) infinite;
+}
+
+.slab[data-state='denied'] > div {
+  animation: face-out 0.55s ease-in both;
+}
+
+/*
+ * The thread: a hairline of light standing up through the middle of the
+ * stack, with a pulse that climbs it. It stops at the gate while the run is
+ * held there, because that is where the run has stopped.
+ */
+.run-thread {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 2px;
+  height: calc(var(--levels) * var(--step));
+  margin-left: -1px;
+  transform-origin: bottom;
+  transform: rotateX(-90deg);
+  background-color: hsl(80 30% 92% / 0.16);
+  overflow: hidden;
+}
+
+.run-thread::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 56px;
+  background: linear-gradient(to top, transparent, hsl(80 40% 97% / 0.95), transparent);
+  animation: thread-pulse 2.4s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+  animation-delay: 1.6s;
+}
+
+@keyframes thread-pulse {
+  from {
+    transform: translateY(56px);
+  }
+  to {
+    transform: translateY(calc(var(--levels) * var(--step) * -1));
+  }
+}
+
+@keyframes face-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes face-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes edge-scan {
+  0%,
+  86%,
+  100% {
+    background-color: hsl(80 20% 88% / 0.55);
+  }
+  92% {
+    background-color: hsl(80 40% 99% / 1);
+  }
+}
+
+@keyframes gate-breathe {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1px hsl(30 100% 80% / 0.6),
+      0 0 40px 4px hsl(var(--signal) / 0.38);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px hsl(30 100% 85% / 0.85),
+      0 0 70px 14px hsl(var(--signal) / 0.6);
+  }
+}
+
+@keyframes slab-land {
+  from {
+    transform: translate3d(var(--x), 0, calc(var(--lvl) * var(--step) + 240px));
+  }
+}
+
+@keyframes slab-hold {
+  0%,
+  100% {
+    transform: translate3d(var(--x), 0, calc(var(--lvl) * var(--step) + 30px));
+  }
+  50% {
+    transform: translate3d(var(--x), 0, calc(var(--lvl) * var(--step) + 42px));
+  }
+}
+
+@keyframes slab-refuse {
+  from {
+    transform: translate3d(var(--x), 0, calc(var(--lvl) * var(--step) + 36px));
+  }
+  to {
+    transform: translate3d(130%, 0, calc(var(--lvl) * var(--step) + 36px));
+  }
+}
+
+.slab[data-state='denied'] {
+  animation: slab-refuse 0.7s cubic-bezier(0.5, 0, 0.9, 0.4) both;
+}
+
+@media (min-width: 640px) {
+  .run-scene {
+    --s: 1.15;
+  }
+}
+
+@media (min-width: 1280px) {
+  .run-scene {
+    --s: 1.3;
+  }
+}
+
+/* The loop reader: the line the scroll has reached is the only one inked. */
+.loop-line {
+  opacity: 0.55;
+  transition:
+    opacity 0.3s ease-out,
+    background-color 0.3s ease-out;
+}
+
+.loop-line[data-on='true'] {
+  opacity: 1;
+  background-color: hsl(var(--surface));
+}
+
+.loop-line[data-on='true'] .loop-mark {
+  background-color: hsl(var(--signal));
+}
+
+/* A slow drift on the architecture cross-section, the page's moving picture. */
+@keyframes packet {
+  from {
+    transform: translate3d(0, -12px, 0);
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(0, var(--travel, 420px), 0);
+    opacity: 0;
+  }
+}
+
+.packet {
+  animation: packet 5.5s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+  animation-delay: var(--d, 0s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+
+  .slab[data-state='held'] {
+    transform: translate3d(var(--x), 0, calc(var(--lvl) * var(--step) + 30px));
+  }
+
+  .run-thread::after {
+    display: none;
+  }
+
+  .packet {
+    display: none;
+  }
+}
+
+/* Page changes: the incoming page rises in, so moving between pages reads as
+   one continuous surface rather than a cut. Driven by the route templates. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+
+.page-in {
+  animation: page-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in {
+    animation: none;
+  }
 }

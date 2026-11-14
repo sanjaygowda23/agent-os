@@ -32,6 +32,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ComponentType } from 'react';
 
+import { Wordmark } from '@/components/wordmark';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -98,29 +99,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           onClick={onNavigate}
           className="group flex items-center gap-2.5 rounded-lg"
         >
-          {/* The mark: a stack of layers, for a runtime built in tiers. */}
-          <span className="relative grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground shadow-glow transition-transform duration-200 ease-out group-hover:scale-105">
-            <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" aria-hidden>
-              <path d="M12 3 4 7.5l8 4.5 8-4.5L12 3Z" fill="currentColor" fillOpacity="0.95" />
-              <path
-                d="m4 12 8 4.5 8-4.5"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeOpacity="0.6"
-              />
-              <path
-                d="m4 16.5 8 4.5 8-4.5"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeOpacity="0.32"
-              />
-            </svg>
-          </span>
-          <span className="text-[15px] font-semibold tracking-[-0.02em]">agent-os</span>
+          {/* The same mark as the public pages: the layers, in signal orange. */}
+          <Wordmark className="size-5 text-signal transition-transform duration-200 ease-out group-hover:-translate-y-px" />
+          <span className="text-base font-semibold tracking-[-0.02em]">agent-os</span>
         </Link>
       </div>
 
@@ -133,7 +114,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-muted-foreground/70">
+            <p className="px-3 pb-1.5 text-xs text-muted-foreground">
               {group.label}
             </p>
             <ul className="space-y-0.5">
@@ -201,7 +182,7 @@ function NavLink({
           survives scanning down the list without the eye catching on a slab. */}
       <span
         className={cn(
-          'absolute -left-3 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary transition-all duration-200 ease-out',
+          'absolute -left-3 top-1/2 h-5 w-[3px] -translate-y-1/2 bg-signal transition-all duration-200 ease-out',
           isActive ? 'opacity-100' : 'scale-y-0 opacity-0',
         )}
         aria-hidden

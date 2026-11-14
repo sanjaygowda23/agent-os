@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FieldError, Label } from '@/components/ui/label';
 import { signIn } from '@/lib/auth-client';
+import { Wordmark } from '@/components/wordmark';
 
 export default function SignInPage() {
   const router = useRouter();
@@ -34,19 +35,7 @@ export default function SignInPage() {
   return (
     <div>
       <div className="lg:hidden">
-        <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground shadow-glow">
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden>
-            <path d="M12 3 4 7.5l8 4.5 8-4.5L12 3Z" fill="currentColor" fillOpacity="0.95" />
-            <path
-              d="m4 12 8 4.5 8-4.5"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeOpacity="0.6"
-            />
-          </svg>
-        </span>
+        <Wordmark className="size-7 text-signal" />
       </div>
 
       <h1 className="mt-6 text-[28px] font-semibold tracking-[-0.026em] lg:mt-0">Welcome back</h1>

@@ -1,7 +1,8 @@
-import { Github } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { CookieNotice } from '@/components/cookie-notice';
+import { Reveal } from '@/components/marketing/reveal';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Wordmark } from '@/components/wordmark';
@@ -12,79 +13,58 @@ import { Wordmark } from '@/components/wordmark';
  * Its own route group, so it shares the design tokens with the console but
  * none of its chrome. The console's chrome is built for someone who is already
  * working; this is built for someone deciding whether to.
+ *
+ * The bar is a plain one: the name, the page's own sections, one action. It
+ * sits in the graphite field in both themes so it reads as one piece with the
+ * hero beneath it rather than as a strip of chrome laid over a page.
  */
 
 const NAV = [
-  { href: '/', label: 'Platform' },
+  { href: '/#loop', label: 'The loop' },
+  { href: '/#approvals', label: 'Approvals' },
+  { href: '/#ledger', label: 'Ledger' },
+  { href: '/#tools', label: 'Tools' },
   { href: '/about', label: 'About' },
-  { href: '/contact', label: 'Contact' },
 ];
 
 const REPO = 'https://github.com/sanjaygowda23/agent-os';
 
 const FOOTER = [
-  {
-    heading: 'Platform',
-    links: [
-      { label: 'Overview', href: '/' },
-      { label: 'Capabilities', href: '/#capabilities' },
-      { label: 'Governance', href: '/#governance' },
-      { label: 'Architecture', href: '/#architecture' },
-    ],
-  },
-  {
-    heading: 'Company',
-    links: [
-      { label: 'About', href: '/about' },
-      { label: 'Contact', href: '/contact' },
-      { label: 'Source code', href: REPO, external: true },
-    ],
-  },
-  {
-    heading: 'Get started',
-    links: [
-      { label: 'Create an account', href: '/sign-up' },
-      { label: 'Sign in', href: '/sign-in' },
-    ],
-  },
+  { label: 'About', href: '/about' },
+  { label: 'Contact', href: '/contact' },
+  { label: 'Cookies', href: '/cookies' },
+  { label: 'Sign in', href: '/sign-in' },
 ];
 
 export default function MarketingLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="glass sticky top-0 z-50 border-b border-border">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5">
+      <header className="ink-field sticky top-0 z-50">
+        <div className="mx-auto flex h-16 max-w-[92rem] items-center justify-between gap-6 px-5 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground shadow-glow">
-              <Wordmark />
-            </span>
-            <span className="text-[15px] font-semibold tracking-[-0.02em]">agent-os</span>
+            <Wordmark className="size-5 text-signal" />
+            <span className="text-base font-semibold tracking-[-0.02em]">agent-os</span>
           </Link>
 
-          <nav className="hidden items-center gap-1 sm:flex" aria-label="Main">
+          <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">
             {NAV.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="rounded-lg px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="text-sm text-muted-foreground transition-colors duration-200 hover:text-foreground"
               >
                 {item.label}
               </Link>
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <ThemeToggle />
-            <Button variant="ghost" size="icon-sm" asChild>
-              <a href={REPO} target="_blank" rel="noreferrer" aria-label="Source on GitHub">
-                <Github />
-              </a>
-            </Button>
             <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
               <Link href="/sign-in">Sign in</Link>
             </Button>
             <Button size="sm" asChild>
-              <Link href="/sign-up">Get started</Link>
+              <Link href="/sign-up">Create a workspace</Link>
             </Button>
           </div>
         </div>
@@ -92,65 +72,65 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-t border-border bg-surface">
-        <div className="mx-auto max-w-6xl px-5 py-14">
-          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-                  <Wordmark />
-                </span>
-                <span className="text-[15px] font-semibold tracking-[-0.02em]">agent-os</span>
-              </div>
-              <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-                The operations layer for autonomous agents: run them, govern them, and account for
-                every step they take.
+      {/*
+        The close: the name comes back at the full width of the page. It is the
+        last thing on every public page, so it does the job a sitemap footer
+        pretends to do, which is to say where you are.
+      */}
+      <footer className="ink-field overflow-hidden">
+        <div className="mx-auto max-w-[92rem] px-5 pt-20 sm:px-8 sm:pt-28">
+          <div className="grid gap-10 md:grid-cols-12">
+            <p className="max-w-md text-lg leading-snug md:col-span-6" data-reveal>
+              An agent workspace you host yourself. The model decides, the runtime executes, and a
+              person holds the steps that write.
+            </p>
+
+            <nav
+              aria-label="Footer"
+              className="md:col-span-3 md:col-start-8"
+              data-reveal
+              style={{ ['--d' as string]: '80ms' }}
+            >
+              <ul className="space-y-2.5">
+                {FOOTER.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      className="text-base text-muted-foreground transition-colors duration-200 hover:text-foreground"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <div className="md:col-span-2" data-reveal style={{ ['--d' as string]: '160ms' }}>
+              <a
+                href={REPO}
+                target="_blank"
+                rel="noreferrer"
+                className="text-base text-muted-foreground transition-colors duration-200 hover:text-foreground"
+              >
+                Source on GitHub
+              </a>
+              <p className="mt-2.5 text-base text-muted-foreground">
+                © {new Date().getFullYear()} agent-os
               </p>
             </div>
-
-            {FOOTER.map((column) => (
-              <nav key={column.heading} aria-label={column.heading}>
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground">
-                  {column.heading}
-                </h3>
-                <ul className="mt-4 space-y-2.5">
-                  {column.links.map((link) => (
-                    <li key={link.label}>
-                      {'external' in link && link.external ? (
-                        <a
-                          href={link.href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                        >
-                          {link.label}
-                        </a>
-                      ) : (
-                        <Link
-                          href={link.href}
-                          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                        >
-                          {link.label}
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ))}
           </div>
 
-          <div className="mt-12 flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">
-              © {new Date().getFullYear()} agent-os. Built to the specification in{' '}
-              <em>Agentic Application — Interview Project Roadmap</em>.
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Multi-tenant by default · Human approval on destructive actions
+          {/* The g's tail hangs below the line box; the padding is its room. */}
+          <div className="display-name-frame mt-16 pb-[6vw] sm:pb-[5vw]">
+            <p className="display-name select-none text-foreground" aria-hidden>
+              agent-os
             </p>
           </div>
         </div>
       </footer>
+
+      <Reveal />
+      <CookieNotice />
     </div>
   );
 }

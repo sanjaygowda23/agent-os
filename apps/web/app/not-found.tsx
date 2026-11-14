@@ -1,35 +1,39 @@
-import { Home, SearchX } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
+import { Wordmark } from '@/components/wordmark';
 
 /**
  * A 404 that matches the rest of the product rather than Next's default.
  * Reached by a mistyped URL, or a link to something since deleted.
+ *
+ * Set like the public pages: the mark, one large line, one plain sentence,
+ * two ways out. It sits on graphite because it is outside both the console
+ * and the marketing shell, and should not pretend to be either.
  */
 export default function NotFound() {
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
-      <div className="aurora opacity-40" aria-hidden />
-      <div className="relative w-full max-w-md text-center">
-        <span className="mx-auto grid size-12 place-items-center rounded-xl border border-border bg-card text-muted-foreground shadow-subtle">
-          <SearchX className="size-6" aria-hidden />
-        </span>
-        <h1 className="mt-6 text-[22px] font-semibold tracking-[-0.022em]">Page not found</h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          That URL does not match anything here. It may have been deleted, or belong to a workspace
-          you are not a member of.
+    <div className="ink-field flex min-h-screen flex-col px-5 py-8 sm:px-8">
+      <Link href="/" className="flex w-fit items-center gap-2.5">
+        <Wordmark className="size-5 text-signal" />
+        <span className="text-base font-semibold tracking-[-0.02em]">agent-os</span>
+      </Link>
+
+      <div className="my-auto max-w-2xl py-16">
+        <h1 className="display-2">Nothing at this address.</h1>
+        <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
+          It may have been deleted, or it belongs to a workspace you are not a member of.
         </p>
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
-          <Button asChild>
-            <Link href="/overview">
-              <Home />
-              Go to the console
-            </Link>
+        <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <Button size="lg" asChild>
+            <Link href="/overview">Go to the console</Link>
           </Button>
-          <Button variant="outline" asChild>
-            <Link href="/">Home page</Link>
-          </Button>
+          <Link
+            href="/"
+            className="text-base text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+          >
+            Home page
+          </Link>
         </div>
       </div>
     </div>

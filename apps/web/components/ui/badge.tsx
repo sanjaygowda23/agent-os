@@ -15,6 +15,10 @@ const badgeVariants = cva(
         info: 'border-info/20 bg-info-subtle text-info',
         brand: 'border-primary/20 bg-primary-subtle text-primary',
         outline: 'border-border bg-transparent text-muted-foreground',
+        // Writes to the outside world: the landing page's orange marker,
+        // with the words in ink so they stay readable at badge size.
+        write:
+          "border-border bg-card text-foreground before:size-1.5 before:bg-signal before:content-['']",
       },
       size: {
         sm: 'px-1.5 py-0.5 text-[10px] leading-4',

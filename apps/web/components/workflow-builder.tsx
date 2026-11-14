@@ -306,7 +306,7 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
 
       <div className="w-72 shrink-0 space-y-4 overflow-y-auto rounded-lg border p-3">
         <div>
-          <p className="text-xs font-medium uppercase text-muted-foreground">Add a node</p>
+          <p className="text-xs font-medium text-muted-foreground">Add a node</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {(Object.keys(NODE_META) as WorkflowNodeType[]).map((type) => {
               const Icon = NODE_META[type].icon;
@@ -330,7 +330,7 @@ export function WorkflowBuilder({ graph, agents, tools, onChange }: WorkflowBuil
         {active ? (
           <div className="space-y-3 border-t pt-3">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium uppercase text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {NODE_META[activeType].label}
               </p>
               <Button variant="ghost" size="sm" onClick={removeSelected}>

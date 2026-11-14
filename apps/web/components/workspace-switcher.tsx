@@ -96,7 +96,7 @@ export function WorkspaceSwitcher() {
           role="listbox"
           className="absolute left-0 top-[calc(100%+6px)] z-50 w-full min-w-[15rem] animate-slide-down overflow-hidden rounded-xl border border-border bg-popover p-1.5 shadow-floating"
         >
-          <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          <p className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
             Workspaces
           </p>
           {workspaces.map((workspace) => {

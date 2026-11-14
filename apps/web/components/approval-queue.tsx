@@ -25,7 +25,7 @@ export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
   if (isLoading || !approvals || approvals.length === 0) {
     if (compact) return null;
     return (
-      <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-border bg-surface/60 px-4 py-8 text-sm text-muted-foreground">
+      <div className="flex items-center gap-2.5 rounded-lg bg-card px-4 py-5 text-sm text-muted-foreground">
         <Check className="size-4 text-success" aria-hidden />
         Nothing is waiting for approval.
       </div>
@@ -54,7 +54,7 @@ export function ApprovalQueue({ compact = false }: { compact?: boolean }) {
           </div>
 
           <div className="px-4 pt-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               Arguments
             </p>
             <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs leading-relaxed">

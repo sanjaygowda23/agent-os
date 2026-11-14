@@ -61,16 +61,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex animate-slide-up flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface/60 px-6 py-14 text-center',
+        'flex animate-slide-up flex-col items-center justify-center rounded-lg bg-card px-6 py-14 text-center',
         className,
       )}
     >
-      {Icon ? (
-        <div className="mb-4 grid size-11 place-items-center rounded-xl border border-border bg-card text-muted-foreground shadow-subtle">
-          <Icon className="size-5" aria-hidden />
-        </div>
-      ) : null}
-      <p className="text-sm font-medium text-foreground">{title}</p>
+      {Icon ? <Icon className="mb-4 size-6 text-muted-foreground" aria-hidden /> : null}
+      <p className="text-base font-medium text-foreground">{title}</p>
       {description ? (
         <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
           {description}

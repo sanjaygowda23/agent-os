@@ -88,11 +88,8 @@ export default function AgentPage() {
         </Link>
 
         <div className="mt-3 flex items-center gap-3.5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-subtle text-primary">
-            <Bot className="size-5" aria-hidden />
-          </span>
           <div className="min-w-0">
-            <h1 className="truncate text-[24px] font-semibold leading-tight tracking-[-0.022em]">
+            <h1 className="truncate text-[30px] font-semibold leading-tight tracking-[-0.03em]">
               {agent.name}
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-2">

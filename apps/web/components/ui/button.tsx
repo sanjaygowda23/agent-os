@@ -29,6 +29,8 @@ const buttonVariants = cva(
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/70',
         ghost: 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
         subtle: 'bg-primary-subtle text-primary hover:bg-primary-muted',
+        // The one orange button: the action a page exists for. At most one per screen.
+        signal: 'bg-signal text-signal-foreground hover:bg-signal/90',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

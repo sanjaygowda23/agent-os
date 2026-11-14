@@ -42,11 +42,8 @@ export default function ConversationsPage() {
             >
               <Link
                 href={`/agents/${conversation.agentId}?conversation=${conversation.id}`}
-                className="group flex items-center gap-3.5 rounded-xl border border-border bg-card py-3.5 pl-4 pr-28 shadow-subtle transition-all duration-150 ease-out hover:-translate-y-px hover:border-border-strong hover:shadow-elevated"
+                className="group flex items-center gap-3.5 rounded-lg bg-card py-3.5 pl-4 pr-28 transition-colors duration-150 hover:bg-accent"
               >
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:bg-primary-subtle group-hover:text-primary">
-                  <MessagesSquare className="size-4" aria-hidden />
-                </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{conversation.title}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">

@@ -122,7 +122,7 @@ function MemoryCard({ memory, onForget }: { memory: Memory; onForget: () => void
                 memory.kind === 'episodic' ? 'text-muted-foreground' : 'text-info',
               )}
             />
-            <span className="text-[10px] uppercase text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {memory.kind === 'episodic' ? 'past run' : 'remembered'}
             </span>
             <span className="text-xs text-muted-foreground">

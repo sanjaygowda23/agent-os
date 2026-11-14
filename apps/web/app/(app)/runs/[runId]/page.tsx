@@ -10,8 +10,11 @@
 import { ArrowLeft, Ban, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useMemo } from 'react';
 
 import { Markdown } from '@/components/markdown';
+import { platesFromEvents } from '@/components/run-plates';
+import { RunStackScene } from '@/components/run-stack-scene';
 import { RunTimeline } from '@/components/run-timeline';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +34,8 @@ export default function RunDetailPage() {
   // Only poll while the run can still change.
   const active = run ? !['completed', 'failed', 'cancelled'].includes(run.status) : false;
   const { data: events } = useRunEventsLive(runId, active);
+  const plates = useMemo(() => platesFromEvents(events ?? []), [events]);
+  const timelineSteps = useMemo(() => platesFromEvents(events ?? [], Infinity).length, [events]);
 
   if (isLoading) {
     return (
@@ -109,6 +114,30 @@ export default function RunDetailPage() {
         <Stat label="Cost" value={`$${Number(run.estimatedCostUsd).toFixed(6)}`} hint="estimated" />
         <Stat label="Events" value={(events ?? []).length} />
       </div>
+
+      {/*
+        The run as an object: the same stack the landing page draws, built here
+        from this run's own events. While the run is live, each new step lands
+        on top as its event arrives, and a gated call glows until someone
+        decides it in the approval queue.
+      */}
+      {plates.length > 0 ? (
+        <div className="ink-field overflow-hidden rounded-lg">
+          <div className="flex items-baseline justify-between px-5 pt-4">
+            <p className="text-sm font-medium">The run, step by step</p>
+            <p className="text-xs text-muted-foreground">
+              {plates.length < timelineSteps
+                ? `Latest ${plates.length} of ${timelineSteps} steps`
+                : `${plates.length} steps`}
+            </p>
+          </div>
+          <RunStackScene
+            plates={plates}
+            label={`This run drawn as a stack of ${plates.length} steps.`}
+            className="h-[20rem] sm:h-[24rem]"
+          />
+        </div>
+      ) : null}
 
       {run.error ? <ErrorState error={new Error(run.error)} /> : null}
 

@@ -53,29 +53,27 @@ export function ContactForm() {
 
   return (
     <>
-      <section className="relative overflow-hidden border-b border-border">
-        <div className="aurora opacity-50" aria-hidden />
-        <div className="relative mx-auto max-w-3xl px-5 pb-14 pt-20">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-            Contact
-          </p>
-          <h1 className="mt-3 text-[40px] font-semibold leading-[1.1] tracking-[-0.032em]">
-            Get in touch
-          </h1>
-          <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-muted-foreground">
-            Bugs, questions and ideas are all welcome. For anything about the code, GitHub is the
-            fastest route — it is where the answer will end up anyway.
-          </p>
-        </div>
+      <section className="mx-auto grid max-w-[92rem] gap-x-8 gap-y-8 px-5 pb-16 pt-16 sm:px-8 sm:pt-24 lg:grid-cols-12">
+        <h1 className="display-2 lg:col-span-7" data-reveal>
+          Get in touch.
+        </h1>
+        <p
+          className="max-w-md text-lg leading-relaxed lg:col-span-4 lg:col-start-9 lg:pt-3"
+          data-reveal
+          style={{ ['--d' as string]: '80ms' }}
+        >
+          Bugs, questions and ideas are all welcome. For anything about the code, GitHub is the
+          fastest route: it is where the answer will end up anyway.
+        </p>
       </section>
 
-      <section>
-        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-16 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <section className="bg-surface">
+        <div className="mx-auto grid max-w-[92rem] gap-x-8 gap-y-16 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-12">
           {/* Form */}
-          <div>
-            <h2 className="text-[20px] font-semibold tracking-[-0.02em]">Send a message</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              This opens your own mail app with the message ready to send — nothing is submitted
+          <div className="rounded-lg bg-card p-6 sm:p-10 lg:col-span-7" data-reveal>
+            <h2 className="text-2xl font-semibold tracking-[-0.02em]">Send a message</h2>
+            <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+              This opens your own mail app with the message ready to send. Nothing is submitted
               from this page.
             </p>
 
@@ -146,7 +144,7 @@ export function ContactForm() {
                   Open in mail app
                 </Button>
               ) : (
-                <div className="rounded-xl border border-warning/30 bg-warning-subtle px-4 py-3.5">
+                <div className="rounded-lg bg-warning-subtle px-4 py-3.5">
                   <p className="text-sm font-medium text-warning">No inbox is configured yet</p>
                   <p className="mt-1 text-xs leading-relaxed text-warning">
                     Set <code className="font-mono">NEXT_PUBLIC_CONTACT_EMAIL</code> to enable this
@@ -158,7 +156,11 @@ export function ContactForm() {
           </div>
 
           {/* Channels */}
-          <aside className="space-y-3 lg:pt-1">
+          <aside
+            className="space-y-10 lg:col-span-4 lg:col-start-9 lg:pt-10"
+            data-reveal
+            style={{ ['--d' as string]: '120ms' }}
+          >
             <Channel
               icon={Bug}
               title="Report a bug"
@@ -214,23 +216,23 @@ function Channel({
       href={href}
       target={href.startsWith('mailto:') ? undefined : '_blank'}
       rel="noreferrer"
-      className="group flex gap-3.5 rounded-xl border border-border bg-card p-4 shadow-subtle transition-all duration-150 ease-out hover:-translate-y-px hover:border-border-strong hover:shadow-elevated"
+      className="group flex gap-4"
     >
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
-        <Icon className="size-[18px]" aria-hidden />
-      </span>
+      <Icon className="mt-1 size-5 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-sm font-medium">
+        <span className="flex items-center gap-2 text-xl font-semibold tracking-[-0.015em]">
           {title}
           <ExternalLink
-            className="size-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+            className="size-3.5 text-muted-foreground opacity-0 transition-opacity duration-200 group-hover:opacity-100"
             aria-hidden
           />
         </span>
-        <span className="mt-0.5 block break-words text-xs leading-relaxed text-muted-foreground">
+        <span className="mt-1 block break-words text-base leading-relaxed text-muted-foreground">
           {body}
         </span>
-        <span className="mt-2 inline-block text-xs font-medium text-primary">{cta} →</span>
+        <span className="mt-2 inline-block text-base font-medium underline-offset-4 group-hover:underline">
+          {cta} →
+        </span>
       </span>
     </a>
   );

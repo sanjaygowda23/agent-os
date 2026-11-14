@@ -1,25 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <!-- The sidebar mark (components/sidebar.tsx) as the tab icon. A favicon
-       cannot read the theme's CSS variables, so the light --primary
-       (247 62% 56%) is baked in; it reads on both light and dark tab strips. -->
-  <rect width="32" height="32" rx="8" fill="#5949D4" />
+  <!-- The mark from the sidebar and the public header: the layers in signal
+       orange on a graphite tile. A favicon cannot read the theme's CSS
+       variables, so --signal (18 100% 50%) and the graphite ground are baked
+       in; graphite keeps the orange legible on light and dark tab strips.
+       app/favicon.ico is drawn from the same geometry for older browsers. -->
+  <rect width="32" height="32" rx="7" fill="#0F1211" />
   <g transform="translate(4 4)">
-    <path d="M12 3 4 7.5l8 4.5 8-4.5L12 3Z" fill="#FCFAFF" fill-opacity="0.95" />
+    <path d="M12 3 4 7.5l8 4.5 8-4.5L12 3Z" fill="#FF4C00" />
     <path
       d="m4 12 8 4.5 8-4.5"
-      stroke="#FCFAFF"
-      stroke-width="1.8"
+      stroke="#FF4C00"
+      stroke-width="1.9"
       stroke-linecap="round"
       stroke-linejoin="round"
-      stroke-opacity="0.6"
+      stroke-opacity="0.75"
     />
     <path
       d="m4 16.5 8 4.5 8-4.5"
-      stroke="#FCFAFF"
-      stroke-width="1.8"
+      stroke="#FF4C00"
+      stroke-width="1.9"
       stroke-linecap="round"
       stroke-linejoin="round"
-      stroke-opacity="0.32"
+      stroke-opacity="0.45"
     />
   </g>
 </svg>

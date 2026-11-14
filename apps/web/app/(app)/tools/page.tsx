@@ -99,8 +99,8 @@ export default function ToolsPage() {
                       <span
                         className={
                           isWrite
-                            ? 'grid size-8 shrink-0 place-items-center rounded-lg border border-warning/25 bg-warning-subtle text-warning'
-                            : 'grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-muted text-muted-foreground'
+                            ? 'grid size-8 shrink-0 place-items-center text-signal'
+                            : 'grid size-8 shrink-0 place-items-center text-muted-foreground'
                         }
                       >
                         {isWrite ? (
@@ -119,7 +119,7 @@ export default function ToolsPage() {
                       </div>
                     </div>
 
-                    <Badge tone={isWrite ? 'warning' : 'neutral'} className="shrink-0">
+                    <Badge tone={isWrite ? 'write' : 'neutral'} className="shrink-0">
                       {describeMode(tool.defaultPermissions.mode)}
                     </Badge>
                   </div>

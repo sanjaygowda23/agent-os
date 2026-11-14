@@ -15,7 +15,9 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 
 import { ApprovalQueue } from '@/components/approval-queue';
-import { StatusBadge } from '@/components/ui/badge';
+import { CostByDay, RecentRuns } from '@/components/overview-panels';
+import { SAMPLE_PLATES } from '@/components/run-plates';
+import { RunStackScene } from '@/components/run-stack-scene';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader, Stat } from '@/components/ui/page-header';
@@ -100,7 +102,7 @@ export default function OverviewPage() {
           value={stats.failed}
           hint={stats.failed === 0 ? 'all clear' : 'needs a look'}
         />
-        <Stat label="Cost, 7 days" value={`$${stats.cost.toFixed(4)}`} hint="estimated" />
+        <Stat label="Cost, 7 days" value={`$${stats.cost.toFixed(6)}`} hint="estimated" />
       </div>
 
       {/* Only renders when something is actually waiting, so the page stays
@@ -137,7 +139,7 @@ export default function OverviewPage() {
                 View all →
               </Link>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent>
               {isLoading ? (
                 <ListSkeleton rows={3} />
               ) : recent.length === 0 ? (
@@ -145,24 +147,7 @@ export default function OverviewPage() {
                   No runs yet. Open an agent and send it a message.
                 </p>
               ) : (
-                recent.map((run) => (
-                  <Link
-                    key={run.id}
-                    href={`/runs/${run.id}`}
-                    className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3.5 py-2.5 transition-colors hover:border-border-strong hover:bg-accent"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {run.input || <span className="text-muted-foreground">(no input)</span>}
-                      </p>
-                      <p className="tabular mt-0.5 truncate text-xs text-muted-foreground">
-                        {run.totalTokens.toLocaleString()} tokens · $
-                        {Number(run.estimatedCostUsd).toFixed(6)}
-                      </p>
-                    </div>
-                    <StatusBadge status={run.status} size="sm" className="shrink-0" />
-                  </Link>
-                ))
+                <RecentRuns runs={recent} agents={agents ?? []} />
               )}
             </CardContent>
           </Card>
@@ -186,6 +171,11 @@ export default function OverviewPage() {
                 href="/knowledge"
               />
               <Tile icon={Wrench} label="Tool catalogue" value="Browse" href="/tools" />
+
+              {/* Fills the card with the week's spending, from the runs already loaded. */}
+              <div className="mt-4 rounded-lg bg-background p-4">
+                <CostByDay runs={runs ?? []} />
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -208,11 +198,9 @@ function Tile({
   return (
     <Link
       href={href}
-      className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3.5 py-2.5 transition-colors hover:border-border-strong hover:bg-accent"
+      className="flex items-center gap-3 rounded-lg bg-card px-3.5 py-2.5 transition-colors hover:bg-accent"
     >
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
-        <Icon className="size-4" aria-hidden />
-      </span>
+      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
       <span className="tabular shrink-0 text-sm font-semibold">{value}</span>
     </Link>
@@ -239,7 +227,30 @@ function FirstRun() {
 
   return (
     <Card variant="raised" className="relative overflow-hidden">
-      <div className="aurora opacity-30" aria-hidden />
+      {/*
+        Before the first run there is nothing to show, so show what one will
+        look like: the landing page's sample run, stopped at its approval.
+        Labelled as a preview so it is never mistaken for activity.
+      */}
+      <div className="ink-field grid items-center gap-x-6 overflow-hidden sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        {/* Above the stack: on a phone the held plate hovers up toward the text. */}
+        <div className="relative z-10 px-6 pt-6 sm:py-8 sm:pl-8">
+          <p className="text-sm text-muted-foreground">Preview</p>
+          <p className="mt-2 text-2xl font-semibold leading-tight tracking-[-0.02em]">
+            Your first run will look like this.
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Every step lands as it happens, and anything that writes waits here for you. Open any
+            run to see its own stack.
+          </p>
+        </div>
+        <RunStackScene
+          plates={SAMPLE_PLATES}
+          label="A preview of a run, drawn as a stack of steps, paused at an approval."
+          className="mt-16 h-[22rem] sm:mt-0 sm:h-[30rem]"
+        />
+      </div>
+
       <CardHeader className="relative">
         <CardTitle>Set up your workspace</CardTitle>
       </CardHeader>
@@ -248,14 +259,12 @@ function FirstRun() {
           <Link
             key={title}
             href={href}
-            className="group rounded-xl border border-border bg-card p-4 shadow-subtle transition-all duration-150 ease-out hover:-translate-y-0.5 hover:border-border-strong hover:shadow-elevated"
+            className="group rounded-lg bg-background p-5 transition-transform duration-200 ease-out hover:-translate-y-0.5"
           >
-            <span className="grid size-9 place-items-center rounded-lg bg-primary-subtle text-primary">
-              <Icon className="size-[18px]" aria-hidden />
-            </span>
-            <p className="mt-3.5 text-sm font-medium">{title}</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{body}</p>
-            <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
+            <Icon className="size-5 text-muted-foreground" aria-hidden />
+            <p className="mt-4 text-base font-medium">{title}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
               Go
               <ArrowRight className="size-3 transition-transform duration-150 ease-out group-hover:translate-x-0.5" />
             </span>

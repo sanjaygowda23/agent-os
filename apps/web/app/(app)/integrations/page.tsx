@@ -258,9 +258,15 @@ export default function IntegrationsPage() {
                 className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
               />
               <p className="text-xs text-muted-foreground">
-                {transport === 'stdio'
-                  ? 'Needs `command`; `args` and `env` are optional.'
-                  : 'Needs `url`; `headers` is optional.'}{' '}
+                {transport === 'stdio' ? (
+                  <>
+                    Needs <code>command</code>; <code>args</code> and <code>env</code> are optional.
+                  </>
+                ) : (
+                  <>
+                    Needs <code>url</code>; <code>headers</code> is optional.
+                  </>
+                )}{' '}
                 Values in <code>env</code> and <code>headers</code> are never shown again after
                 saving.
               </p>

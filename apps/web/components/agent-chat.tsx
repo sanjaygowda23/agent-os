@@ -625,7 +625,7 @@ export function AgentChat({
             />
             {usage ? (
               <span className="tabular pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
-                {usage.totalTokens.toLocaleString()} tok · ${usage.estimatedCostUsd.toFixed(5)}
+                {usage.totalTokens.toLocaleString()} tok · ${usage.estimatedCostUsd.toFixed(6)}
               </span>
             ) : null}
           </div>
@@ -639,7 +639,7 @@ export function AgentChat({
               className="text-destructive hover:border-destructive/40 hover:bg-destructive-subtle"
             >
               <Square className="fill-current" />
-              Stop
+              <span className="sr-only sm:not-sr-only">Stop</span>
             </Button>
           ) : (
             <Button
@@ -648,7 +648,7 @@ export function AgentChat({
               disabled={(!input.trim() && attachments.length === 0) || upload.isPending}
             >
               <ArrowUp />
-              Send
+              <span className="sr-only sm:not-sr-only">Send</span>
             </Button>
           )}
         </div>
@@ -678,7 +678,7 @@ function Bubble({ role, children }: { role: string; children: ReactNode }) {
         {isUser ? <User className="size-4" /> : <Bot className="size-4" />}
       </span>
       <div className="min-w-0 flex-1 pt-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+        <p className="text-xs font-medium text-muted-foreground">
           {isUser ? 'You' : 'Assistant'}
         </p>
         {isUser ? (
