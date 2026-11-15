@@ -425,6 +425,11 @@ const READ_TOOLS = [
   ['browser_open', 'Open a page in Playwright'],
   ['browser_extract', 'Pull text out of the page'],
   ['browser_screenshot', 'Capture what the page shows'],
+  ['get_stock_quote', 'Latest price, delayed and marked if stale'],
+  ['get_historical_prices', 'Daily candles over a period'],
+  ['get_technical_indicators', 'RSI, MACD and averages, computed not guessed'],
+  ['get_company_fundamentals', 'Valuation, margins and statements'],
+  ['compare_stocks', 'Up to five stocks on the same metrics'],
 ] as const;
 
 const WRITE_TOOLS = [
@@ -442,7 +447,7 @@ function Tools() {
       <div className={SHELL}>
         <div className="grid gap-x-8 gap-y-6 lg:grid-cols-12">
           <h2 className="display-2 lg:col-span-7" data-reveal>
-            Seventeen tools, two kinds.
+            Twenty-two tools, two kinds.
           </h2>
           <p className="max-w-md text-lg leading-relaxed lg:col-span-5 lg:pt-3" data-reveal style={delay(80)}>
             Each one sits behind the same interface, with a permission mode, a timeout and a retry
@@ -453,7 +458,7 @@ function Tools() {
 
         <div className="mt-16 grid gap-4 lg:mt-24 lg:grid-cols-12">
           <div className="rounded-lg bg-card p-7 sm:p-10 lg:col-span-7" data-reveal>
-            <h3 className="text-2xl font-semibold tracking-[-0.02em]">Eleven that read</h3>
+            <h3 className="text-2xl font-semibold tracking-[-0.02em]">Sixteen that read</h3>
             <p className="mt-2 text-base text-muted-foreground">
               They look, and leave things as they found them. They run without asking.
             </p>

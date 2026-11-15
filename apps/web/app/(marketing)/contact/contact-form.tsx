@@ -18,8 +18,8 @@ const REPO = 'https://github.com/sanjaygowda23/agent-os';
  * that really works. A form that POSTs nowhere and then says "thanks, we'll be
  * in touch" is a lie told in HTML.
  *
- * Set NEXT_PUBLIC_CONTACT_EMAIL to route it somewhere real. Until then the
- * GitHub links below are the working channels, and the form says so.
+ * Set NEXT_PUBLIC_CONTACT_EMAIL to fill in the recipient. Without it the mail
+ * app still opens with the message, but the "To" field is left empty.
  */
 const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? '';
 
@@ -49,7 +49,7 @@ export function ContactForm() {
     return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
-  const ready = Boolean(message.trim()) && Boolean(CONTACT_EMAIL);
+  const ready = Boolean(message.trim());
 
   return (
     <>
@@ -138,20 +138,10 @@ export function ContactForm() {
                 </FieldHint>
               </div>
 
-              {CONTACT_EMAIL ? (
-                <Button type="submit" size="lg" disabled={!ready}>
-                  <Send />
-                  Open in mail app
-                </Button>
-              ) : (
-                <div className="rounded-lg bg-warning-subtle px-4 py-3.5">
-                  <p className="text-sm font-medium text-warning">No inbox is configured yet</p>
-                  <p className="mt-1 text-xs leading-relaxed text-warning">
-                    Set <code className="font-mono">NEXT_PUBLIC_CONTACT_EMAIL</code> to enable this
-                    form. Until then, please use the GitHub links — they work today.
-                  </p>
-                </div>
-              )}
+              <Button type="submit" size="lg" disabled={!ready}>
+                <Send />
+                Open in mail app
+              </Button>
             </form>
           </div>
 

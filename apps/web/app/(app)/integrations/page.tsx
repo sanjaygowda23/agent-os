@@ -348,7 +348,8 @@ export default function IntegrationsPage() {
                       disabled={test.isPending}
                       onClick={() => test.mutate(integration.id)}
                     >
-                      {test.isPending ? 'Testing…' : 'Test'}
+                      {/* Only the row being tested says so; the others just wait. */}
+                      {test.isPending && test.variables === integration.id ? 'Testing…' : 'Test'}
                     </Button>
                     <Button
                       variant="ghost"
