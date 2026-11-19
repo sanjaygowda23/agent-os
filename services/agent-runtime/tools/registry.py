@@ -22,6 +22,7 @@ from typing import Any
 from jsonschema import exceptions as schema_errors
 from jsonschema import validators
 
+from executor.runs import RunCancelled
 from schemas import ToolDefinition
 from tools.base import AgentTool, ToolContext, ToolError, ToolResult
 
@@ -226,6 +227,10 @@ class ToolRegistry:
             decision = await context.request_approval(
                 definition.name, arguments, context.tool_call_id or ""
             )
+        except RunCancelled:
+            # The run was stopped while it waited. That ends the run; it is
+            # not a failed approval for the model to work around.
+            raise
         except Exception as error:  # noqa: BLE001 - control plane unreachable
             logger.exception("Approval request failed for '%s'", definition.name)
             return ToolResult(

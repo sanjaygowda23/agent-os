@@ -306,6 +306,7 @@ async def execute_run(
                     emit=emit_from_tool,
                     add_usage=add_usage_from_tool,
                     approvals=approvals,
+                    handle=handle,
                 ):
                     yield event
 
@@ -371,6 +372,7 @@ async def _run_tool_call(
     emit: Any = None,
     add_usage: Any = None,
     approvals: ApprovalGate | None = None,
+    handle: RunHandle | None = None,
 ) -> AsyncIterator[StreamEvent]:
     """Execute one tool call, emit its events, and append its result.
 
@@ -420,7 +422,9 @@ async def _run_tool_call(
                     },
                 )
 
-            decision = await approvals.wait(approval_id)
+            # With the run's handle, so Stop works while the run is paused
+            # here rather than only after a decision or the timeout.
+            decision = await approvals.wait(approval_id, handle=handle)
 
             if emit is not None:
                 await emit(

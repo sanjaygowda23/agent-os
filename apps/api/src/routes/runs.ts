@@ -15,6 +15,7 @@ import {
   eq,
   getDatabase,
   agents,
+  approvals,
   conversations,
   gt,
   messages,
@@ -344,7 +345,7 @@ const runRoutes: FastifyPluginAsync = async (app) => {
       const db = getDatabase();
 
       const [run] = await db
-        .select({ id: runs.id, status: runs.status })
+        .select({ id: runs.id, status: runs.status, workflowId: runs.workflowId })
         .from(runs)
         .where(
           and(eq(runs.id, request.params.runId), eq(runs.workspaceId, request.workspace!.id)),
@@ -357,13 +358,37 @@ const runRoutes: FastifyPluginAsync = async (app) => {
           .send({ error: { code: 'run_not_found', message: 'Run not found.' } });
       }
 
-      if (run.status !== 'running' && run.status !== 'queued') {
+      if (run.status === 'awaiting_approval' && run.workflowId) {
+        // A workflow pauses in the API's workflow executor, not in the
+        // runtime, and that executor does not yet observe cancellation: it
+        // would resume and overwrite the status. Denying is the way to stop
+        // it at this step until workflows support cancel.
+        return reply.status(409).send({
+          error: {
+            code: 'workflow_awaiting_approval',
+            message: 'A workflow waiting for approval cannot be cancelled yet. Deny the approval to stop it.',
+          },
+        });
+      }
+
+      // An agent run paused for approval is still in flight in the runtime,
+      // which ends the wait as soon as the cancel arrives.
+      const cancellable = ['running', 'queued', 'awaiting_approval'];
+      if (!cancellable.includes(run.status)) {
         return reply.status(409).send({
           error: { code: 'run_not_active', message: `Run is already ${run.status}.` },
         });
       }
 
       const accepted = await cancelRun(run.id);
+
+      // Close anything this run was waiting on, so it stops showing as
+      // pending and can no longer be approved. Conditional on 'pending', so a
+      // decision that landed first is kept as made.
+      await db
+        .update(approvals)
+        .set({ status: 'cancelled', decidedAt: new Date() })
+        .where(and(eq(approvals.runId, run.id), eq(approvals.status, 'pending')));
 
       // The runtime does not know this run - it finished or died between our
       // read and the cancel. Mark it cancelled so it cannot hang at 'running'.

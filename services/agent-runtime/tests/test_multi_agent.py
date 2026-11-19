@@ -533,7 +533,7 @@ async def test_a_sub_agent_inherits_the_approval_gate():
             asked.append(kwargs["tool_name"])
             return "approval-1"
 
-        async def wait(self, approval_id):
+        async def wait(self, approval_id, handle=None):
             return ApprovalDecision(approved=True, status="approved")
 
     tool = Gated()
