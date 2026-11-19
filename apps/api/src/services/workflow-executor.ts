@@ -33,7 +33,7 @@ import {
 import type { ConditionOperator, WorkflowGraph, WorkflowNode } from '@agent-os/types';
 import { CONDITION_OPERATORS, validateWorkflow } from '@agent-os/types';
 
-import { streamRun } from './agent-runtime-client.js';
+import { runtimeHeaders, streamRun } from './agent-runtime-client.js';
 import { RunRecorder } from './run-recorder.js';
 import { buildRunRequest } from './run-request.js';
 
@@ -416,7 +416,7 @@ async function runToolNode(
   try {
     const response = await fetch(`${AGENT_RUNTIME_URL}/tools/execute`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: runtimeHeaders({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         workspace_id: context.workspaceId,
         run_id: context.runId,

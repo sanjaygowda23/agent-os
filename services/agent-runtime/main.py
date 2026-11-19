@@ -19,6 +19,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from sse_starlette.sse import EventSourceResponse
 
+from auth import InternalTokenMiddleware
 from catalog import get_catalog
 from config import get_settings
 from executor.approvals import ApprovalGate
@@ -94,6 +95,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="agent-os agent runtime", version="0.1.0", lifespan=lifespan)
+
+# Every endpoint but /health requires the shared internal token. See auth.py.
+app.add_middleware(InternalTokenMiddleware, token=lambda: get_settings().internal_api_token)
 
 
 @app.get("/health")

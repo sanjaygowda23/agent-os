@@ -10,6 +10,17 @@ import { getServerEnv } from '@agent-os/config';
 import { toolCatalogSchema, type ToolCatalog, type ToolDescriptor } from '@agent-os/tool-sdk';
 import type { RuntimeStreamEvent, ToolCall } from '@agent-os/types';
 
+/**
+ * Headers for every request to the runtime.
+ *
+ * The runtime refuses any request without the shared internal token except
+ * `/health` (services/agent-runtime/auth.py). It is the same token the runtime
+ * sends back to the API's /internal routes, so one secret covers both ways.
+ */
+export function runtimeHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return { 'x-internal-token': getServerEnv().INTERNAL_API_TOKEN, ...extra };
+}
+
 export interface RuntimeToolDefinition {
   name: string;
   description: string;
@@ -103,7 +114,7 @@ export async function* streamRun(
 
   const response = await fetch(`${AGENT_RUNTIME_URL}/runs`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+    headers: runtimeHeaders({ 'content-type': 'application/json', accept: 'text/event-stream' }),
     body: JSON.stringify(request),
     signal,
   });
@@ -163,7 +174,10 @@ export async function* streamRun(
 export async function cancelRun(runId: string): Promise<boolean> {
   const { AGENT_RUNTIME_URL } = getServerEnv();
 
-  const response = await fetch(`${AGENT_RUNTIME_URL}/runs/${runId}/cancel`, { method: 'POST' });
+  const response = await fetch(`${AGENT_RUNTIME_URL}/runs/${runId}/cancel`, {
+    method: 'POST',
+    headers: runtimeHeaders(),
+  });
 
   // 404 means the runtime is not executing it - already finished, or this
   // process never started it.
@@ -186,7 +200,7 @@ export async function cancelRun(runId: string): Promise<boolean> {
 export async function fetchToolCatalog(): Promise<ToolCatalog> {
   const { AGENT_RUNTIME_URL } = getServerEnv();
 
-  const response = await fetch(`${AGENT_RUNTIME_URL}/tools`);
+  const response = await fetch(`${AGENT_RUNTIME_URL}/tools`, { headers: runtimeHeaders() });
   if (!response.ok) {
     throw new AgentRuntimeError(response.status, `Tool catalogue unavailable (${response.status}).`);
   }
@@ -212,7 +226,7 @@ export async function discoverMcpServers(
 
   const response = await fetch(`${AGENT_RUNTIME_URL}/mcp/discover`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: runtimeHeaders({ 'content-type': 'application/json' }),
     body: JSON.stringify({ servers, use_cache: useCache }),
   });
 

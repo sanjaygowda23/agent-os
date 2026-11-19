@@ -11,6 +11,8 @@ import { getServerEnv } from '@agent-os/config';
 import { chunks, documents, eq, getDatabase } from '@agent-os/database';
 import type { DocumentSourceType } from '@agent-os/types';
 
+import { runtimeHeaders } from './agent-runtime-client.js';
+
 interface RuntimeChunk {
   ordinal: number;
   content: string;
@@ -47,7 +49,7 @@ async function runtimeIngest(
   try {
     response = await fetch(`${AGENT_RUNTIME_URL}/ingest`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: runtimeHeaders({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         filename,
         mime_type: mimeType,
@@ -170,7 +172,7 @@ export async function embedTexts(texts: string[]): Promise<number[][]> {
 
   const response = await fetch(`${AGENT_RUNTIME_URL}/embeddings`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: runtimeHeaders({ 'content-type': 'application/json' }),
     body: JSON.stringify({ texts }),
   });
 
