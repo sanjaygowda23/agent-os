@@ -332,7 +332,10 @@ async def test_an_unknown_agent_is_refused_with_the_roster():
 
     result = next(e for e in events if e.type == "tool_result")
     assert result.data["ok"] is False
-    assert "No agent named 'Nobody'" in result.data["error"]
+    # Refused by the schema check (the agent name is an enum of the roster),
+    # before the delegate tool's own check; either way the model is told the
+    # name it used and the names it may use.
+    assert "'Nobody'" in result.data["error"]
     assert "Ada" in result.data["error"]
 
 
@@ -390,6 +393,8 @@ async def test_too_many_parallel_tasks_are_refused():
     result = next(e for e in events if e.type == "tool_result")
     assert result.data["ok"] is False
     assert "at most 5" in result.data["error"].lower()
+    # The refusal names the limit; it does not repeat all six tasks back.
+    assert "task 3" not in result.data["error"]
 
 
 # ===========================================================================
@@ -528,7 +533,7 @@ async def test_a_sub_agent_inherits_the_approval_gate():
             asked.append(kwargs["tool_name"])
             return "approval-1"
 
-        async def wait(self, approval_id):
+        async def wait(self, approval_id, handle=None):
             return ApprovalDecision(approved=True, status="approved")
 
     tool = Gated()

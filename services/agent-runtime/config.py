@@ -149,6 +149,20 @@ class Settings(BaseSettings):
     search_api_key: str = ""
     search_max_results: int = 5
 
+    # Market data (tools/market_data.py). Prices and history come from Yahoo
+    # Finance's public chart endpoint, which needs no key but is unofficial
+    # and delayed. Fundamentals need an Alpha Vantage key; without one the
+    # fundamentals tool reports UNAVAILABLE rather than guessing.
+    market_data_enabled: bool = True
+    alpha_vantage_api_key: str = ""
+    market_data_timeout_s: float = 15.0
+    # Fundamentals change quarterly and the free Alpha Vantage tier allows 25
+    # requests a day, so they are cached; prices are never cached.
+    fundamentals_cache_ttl_s: int = 6 * 60 * 60
+    # A quote older than this is flagged stale. Four days covers a weekend
+    # plus a market holiday.
+    market_data_stale_after_s: int = 4 * 24 * 60 * 60
+
     # URL fetch limits. Section 7: never unrestricted host access - private
     # address ranges are refused, see tools/url_fetch.py.
     url_fetch_max_bytes: int = 2_000_000

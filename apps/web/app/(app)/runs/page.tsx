@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { PageHeader, Stat } from '@/components/ui/page-header';
 import { EmptyState, ListSkeleton } from '@/components/ui/states';
 import { useAgents, useRuns } from '@/lib/agents';
-import { cn } from '@/lib/utils';
+import { cn, formatCost } from '@/lib/utils';
 
 const FILTERS = [
   { value: 'all', label: 'All' },
@@ -102,7 +102,7 @@ export default function RunsPage() {
           hint={stats.active > 0 ? 'in flight now' : 'nothing running'}
         />
         <Stat label="Tokens" value={stats.tokens.toLocaleString()} />
-        <Stat label="Estimated cost" value={`$${stats.cost.toFixed(6)}`} hint="all time" />
+        <Stat label="Estimated cost" value={formatCost(stats.cost)} hint="all time" />
       </div>
 
       <div className="relative">
@@ -193,7 +193,7 @@ export default function RunsPage() {
                   {/* Finished runs carry no badge, so the ones that need a look stand out. */}
                   {run.status === 'completed' ? (
                     <span className="tabular shrink-0 text-sm font-medium">
-                      ${Number(run.estimatedCostUsd).toFixed(6)}
+                      {formatCost(run.estimatedCostUsd)}
                     </span>
                   ) : (
                     <StatusBadge status={run.status} className="shrink-0" />
@@ -210,8 +210,13 @@ export default function RunsPage() {
                   </span>
                   <Dot />
                   <span className="tabular">{run.totalTokens.toLocaleString()} tokens</span>
-                  <Dot />
-                  <span className="tabular">${Number(run.estimatedCostUsd).toFixed(6)}</span>
+                  {/* A finished run already shows its cost on the right. */}
+                  {run.status === 'completed' ? null : (
+                    <>
+                      <Dot />
+                      <span className="tabular">{formatCost(run.estimatedCostUsd)}</span>
+                    </>
+                  )}
                 </div>
 
                 {run.error ? (

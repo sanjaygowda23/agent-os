@@ -465,3 +465,61 @@ async def test_a_call_failure_reports_the_cause_not_the_task_group(monkeypatch):
 
     assert "403 Forbidden" in str(caught.value)
     assert "TaskGroup" not in str(caught.value)
+
+
+def _session_returning(result):
+    import contextlib
+
+    class FakeSession:
+        async def call_tool(self, _name, _arguments):
+            return result
+
+    @contextlib.asynccontextmanager
+    async def session(_server):
+        yield FakeSession()
+
+    return session
+
+
+async def test_a_tool_level_error_from_the_real_sdk_type_is_raised(monkeypatch):
+    # Uses the SDK's own result type, so a field rename in the SDK fails here
+    # instead of silently turning tool errors into successes. That happened:
+    # the client read `isError` while the SDK exposes `is_error`.
+    import mcp_client
+    from mcp.types import CallToolResult, TextContent
+
+    result = CallToolResult(content=[TextContent(type="text", text="repo not found")], is_error=True)
+    monkeypatch.setattr(mcp_client, "_session", _session_returning(result))
+
+    with pytest.raises(McpError) as caught:
+        await mcp_client.call_tool(server("github"), "get_repo", {})
+
+    assert "repo not found" in str(caught.value)
+
+
+async def test_a_successful_sdk_result_is_returned(monkeypatch):
+    import mcp_client
+    from mcp.types import CallToolResult, TextContent
+
+    result = CallToolResult(content=[TextContent(type="text", text="ok")], is_error=False)
+    monkeypatch.setattr(mcp_client, "_session", _session_returning(result))
+
+    assert await mcp_client.call_tool(server("github"), "get_repo", {}) == "ok"
+
+
+async def test_a_tool_level_error_reaches_the_model_as_a_failed_result(monkeypatch):
+    import mcp_client
+    from mcp.types import CallToolResult, TextContent
+
+    result = CallToolResult(content=[TextContent(type="text", text="rate limited")], is_error=True)
+    monkeypatch.setattr(mcp_client, "_session", _session_returning(result))
+
+    tool = McpTool(server("github"), spec("get_repo", slug="github"))
+    registry = ToolRegistry([tool])
+
+    outcome = await registry.execute(
+        definition=ToolDefinition(name=tool.name), arguments={}, context=context()
+    )
+
+    assert outcome.ok is False
+    assert "rate limited" in (outcome.error or "")

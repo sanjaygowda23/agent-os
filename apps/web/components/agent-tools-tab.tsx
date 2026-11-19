@@ -230,8 +230,7 @@ function ToolRow({ descriptor, assignment, onSave, onRemove, saving }: ToolRowPr
 
           {requiresApproval ? (
             <p className="text-xs text-muted-foreground">
-              Approval-gated tools are withheld from the model until the human-in-the-loop flow
-              arrives in build step 8.
+              The run pauses before each call and waits until someone approves or denies it.
             </p>
           ) : null}
 

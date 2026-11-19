@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 
 import { StatusBadge } from '@/components/ui/badge';
 import { ago } from '@/lib/time';
-import { cn } from '@/lib/utils';
+import { cn, formatCost } from '@/lib/utils';
 
 /**
  * The two working panels of the overview.
@@ -48,7 +48,7 @@ export function RecentRuns({ runs, agents }: { runs: Run[]; agents: Agent[] }) {
                   {run.input || <span className="text-muted-foreground">(no input)</span>}
                 </p>
                 {run.status === 'completed' ? (
-                  <span className="tabular shrink-0 text-sm font-medium">${cost.toFixed(6)}</span>
+                  <span className="tabular shrink-0 text-sm font-medium">{formatCost(cost)}</span>
                 ) : (
                   <StatusBadge status={run.status} size="sm" className="shrink-0" />
                 )}
@@ -139,12 +139,12 @@ export function CostByDay({ runs }: { runs: Run[] }) {
         <p className="tabular text-sm text-muted-foreground" aria-live="polite">
           {shown ? (
             <>
-              <span className="text-foreground">${shown.cost.toFixed(6)}</span> · {shown.runs} run
+              <span className="text-foreground">{formatCost(shown.cost)}</span> · {shown.runs} run
               {shown.runs === 1 ? '' : 's'} · {shown.long}
             </>
           ) : (
             <>
-              <span className="text-foreground">${total.toFixed(6)}</span> total
+              <span className="text-foreground">{formatCost(total)}</span> total
             </>
           )}
         </p>
@@ -201,7 +201,7 @@ export function CostByDay({ runs }: { runs: Run[] }) {
             <tr key={day.key}>
               <th scope="row">{day.long}</th>
               <td>{day.runs}</td>
-              <td>${day.cost.toFixed(6)}</td>
+              <td>{formatCost(day.cost)}</td>
             </tr>
           ))}
         </tbody>

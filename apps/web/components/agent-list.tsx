@@ -8,7 +8,7 @@ import { useMemo } from 'react';
 import { ago } from '@/lib/time';
 import { Badge } from '@/components/ui/badge';
 import { Stat } from '@/components/ui/page-header';
-import { cn } from '@/lib/utils';
+import { cn, formatCost } from '@/lib/utils';
 
 /**
  * The agents list, as a ledger rather than a row of identical cards.
@@ -104,7 +104,7 @@ export function AgentLedger({ agents, runs }: { agents: Agent[]; runs: Run[] }) 
           value={summary.busiest ? summary.busiest.runs : 0}
           hint={summary.busiest ? summary.busiest.name : 'no runs yet'}
         />
-        <Stat label="Recent spend" value={`$${summary.spend.toFixed(6)}`} hint="estimated" />
+        <Stat label="Recent spend" value={formatCost(summary.spend)} hint="estimated" />
       </div>
 
       <div className="overflow-hidden rounded-lg bg-card">
@@ -191,7 +191,7 @@ export function AgentLedger({ agents, runs }: { agents: Agent[]; runs: Run[] }) 
                   <Figure label="Last run" value={entry?.last ? ago(entry.last) : 'never'} muted={!entry} />
                   <Figure
                     label="Recent spend"
-                    value={entry ? `$${entry.cost.toFixed(6)}` : '—'}
+                    value={entry ? formatCost(entry.cost) : '—'}
                     muted={!entry}
                   />
                 </Link>

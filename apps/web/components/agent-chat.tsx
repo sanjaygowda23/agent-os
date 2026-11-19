@@ -35,7 +35,7 @@ import { Input, Select } from '@/components/ui/input';
 import { agentKeys, useCancelRun, useConversation, useConversations } from '@/lib/agents';
 import { startRunStream } from '@/lib/run-stream';
 import { attachmentNote, formatBytes, useUploadAttachment, type Upload } from '@/lib/uploads';
-import { cn } from '@/lib/utils';
+import { cn, formatCost } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 interface ActivityLine {
@@ -625,7 +625,7 @@ export function AgentChat({
             />
             {usage ? (
               <span className="tabular pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
-                {usage.totalTokens.toLocaleString()} tok · ${usage.estimatedCostUsd.toFixed(6)}
+                {usage.totalTokens.toLocaleString()} tok · {formatCost(usage.estimatedCostUsd)}
               </span>
             ) : null}
           </div>

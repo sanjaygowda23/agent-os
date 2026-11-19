@@ -10,7 +10,7 @@ import {
   and,
   agentTools,
   agents,
-  asc,
+  desc,
   eq,
   getDatabase,
   integrations,
@@ -30,6 +30,47 @@ import {
   type RuntimeSubAgent,
   type RuntimeToolDefinition,
 } from './agent-runtime-client.js';
+
+/** How many past messages a run is given. */
+export const HISTORY_LIMIT = 200;
+
+type StoredMessage = Pick<
+  typeof messages.$inferSelect,
+  'role' | 'content' | 'toolCalls' | 'toolCallId' | 'toolName'
+>;
+
+/**
+ * Turn the newest stored messages (newest first) into chronological history.
+ *
+ * - The run's own input was already stored as the newest user message; the
+ *   runtime is given it separately, so it is dropped here to avoid sending it
+ *   twice.
+ * - Cutting at a fixed count can split a tool exchange: the `tool` results
+ *   survive but the assistant message that requested them falls off the
+ *   front. Providers reject a tool message with no preceding call, so leading
+ *   tool messages are dropped.
+ */
+export function historyFromNewest(newestFirst: StoredMessage[], runInput: string): RuntimeMessage[] {
+  const chronological = [...newestFirst].reverse();
+
+  const last = chronological[chronological.length - 1];
+  if (last && last.role === 'user' && last.content === runInput) {
+    chronological.pop();
+  }
+
+  let start = 0;
+  while (start < chronological.length && chronological[start]!.role === 'tool') {
+    start += 1;
+  }
+
+  return chronological.slice(start).map((message) => ({
+    role: message.role,
+    content: message.content,
+    tool_calls: (message.toolCalls as ToolCall[] | null) ?? null,
+    tool_call_id: message.toolCallId,
+    name: message.toolName,
+  }));
+}
 
 /** Turn stored tool policy into what the runtime expects. */
 function toRuntimeTool(
@@ -123,27 +164,17 @@ export async function buildRunRequest(
   let history: RuntimeMessage[] = [];
 
   if (run.conversationId) {
-    const prior = await db
+    // Newest first, so a long conversation keeps its recent turns. Ordering
+    // ascending and taking 200 kept the *oldest* 200 and dropped what the user
+    // had just been talking about.
+    const newestFirst = await db
       .select()
       .from(messages)
       .where(eq(messages.conversationId, run.conversationId))
-      .orderBy(asc(messages.createdAt))
-      .limit(200);
+      .orderBy(desc(messages.createdAt))
+      .limit(HISTORY_LIMIT);
 
-    // The run's own input was already stored as the last user message; the
-    // runtime is given it separately, so including it here would duplicate it.
-    const withoutTrigger = prior.filter(
-      (message, index) =>
-        !(index === prior.length - 1 && message.role === 'user' && message.content === run.input),
-    );
-
-    history = withoutTrigger.map((message) => ({
-      role: message.role,
-      content: message.content,
-      tool_calls: (message.toolCalls as ToolCall[] | null) ?? null,
-      tool_call_id: message.toolCallId,
-      name: message.toolName,
-    }));
+    history = historyFromNewest(newestFirst, run.input);
   }
 
   // --- MCP servers (Section 3 Phase 3) -------------------------------------

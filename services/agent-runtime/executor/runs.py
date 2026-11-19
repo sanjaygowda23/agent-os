@@ -35,6 +35,18 @@ class RunHandle:
         if self.is_cancelled:
             raise RunCancelled(self.run_id)
 
+    async def sleep_unless_cancelled(self, seconds: float) -> None:
+        """Sleep, but wake at once and raise RunCancelled if a cancel arrives.
+
+        For waits that would otherwise only notice a cancel when they end,
+        such as polling for an approval for up to fifteen minutes.
+        """
+        try:
+            await asyncio.wait_for(self._cancelled.wait(), timeout=seconds)
+        except asyncio.TimeoutError:
+            return
+        raise RunCancelled(self.run_id)
+
 
 class RunRegistry:
     """Tracks runs currently streaming from this process."""

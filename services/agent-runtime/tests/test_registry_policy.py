@@ -277,6 +277,12 @@ def test_default_registry_carries_every_shipped_tool():
         "browser_screenshot",
         # Section 3, Phase 7
         "create_artifact",
+        # Stock market data
+        "get_stock_quote",
+        "get_historical_prices",
+        "get_technical_indicators",
+        "get_company_fundamentals",
+        "compare_stocks",
     }
 
 

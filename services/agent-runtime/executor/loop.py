@@ -46,6 +46,13 @@ MAX_TOOL_RESULT_CHARS = 8_000
 # turn run once, and no turn runs more than this many.
 MAX_TOOL_CALLS_PER_TURN = 10
 
+# Sent on the last allowed iteration, with tools withheld.
+FINAL_TURN_NOTICE = (
+    "This is your final step: no more tools can be called. Write your final answer "
+    "now using only the tool results above. Where information could not be obtained, "
+    "say so explicitly - do not fill gaps with estimates or remembered figures."
+)
+
 
 class _Sequencer:
     """Monotonic event numbering. Becomes run_events.seq."""
@@ -190,7 +197,20 @@ async def execute_run(
             # --- call LLM (Section 5, step 2) -----------------------------
             completion: CompletionResult | None = None
 
-            async for item in provider.stream_chat(agent=agent, messages=messages, tools=tools):
+            # The last allowed iteration is for answering. Without this a
+            # model that keeps calling tools - often re-trying one that is
+            # down - reaches the limit and the run ends with no answer at all,
+            # discarding everything it gathered. Tools are withheld and the
+            # model is told to answer with what it has.
+            final_turn = bool(tools) and agent.max_iterations > 1 and iteration == agent.max_iterations
+            call_tools = [] if final_turn else tools
+            call_messages = (
+                [*messages, Message(role="system", content=FINAL_TURN_NOTICE)]
+                if final_turn
+                else messages
+            )
+
+            async for item in provider.stream_chat(agent=agent, messages=call_messages, tools=call_tools):
                 if isinstance(item, ContentDelta):
                     handle.raise_if_cancelled()
                     yield seq.event(
@@ -286,6 +306,7 @@ async def execute_run(
                     emit=emit_from_tool,
                     add_usage=add_usage_from_tool,
                     approvals=approvals,
+                    handle=handle,
                 ):
                     yield event
 
@@ -351,6 +372,7 @@ async def _run_tool_call(
     emit: Any = None,
     add_usage: Any = None,
     approvals: ApprovalGate | None = None,
+    handle: RunHandle | None = None,
 ) -> AsyncIterator[StreamEvent]:
     """Execute one tool call, emit its events, and append its result.
 
@@ -400,7 +422,9 @@ async def _run_tool_call(
                     },
                 )
 
-            decision = await approvals.wait(approval_id)
+            # With the run's handle, so Stop works while the run is paused
+            # here rather than only after a decision or the timeout.
+            decision = await approvals.wait(approval_id, handle=handle)
 
             if emit is not None:
                 await emit(

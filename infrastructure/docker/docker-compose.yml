@@ -93,8 +93,11 @@ services:
     shm_size: '1gb'
     extra_hosts:
       - 'host.docker.internal:host-gateway'
+    # Loopback only. The API and worker reach it as agent-runtime:8000 on the
+    # compose network; nothing outside this machine should reach it at all.
+    # Every endpoint but /health also requires INTERNAL_API_TOKEN (auth.py).
     ports:
-      - '${AGENT_RUNTIME_PORT:-8000}:8000'
+      - '127.0.0.1:${AGENT_RUNTIME_PORT:-8000}:8000'
     healthcheck:
       test: ['CMD', 'python', '-c', "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"]
       interval: 10s

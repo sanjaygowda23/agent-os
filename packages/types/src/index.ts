@@ -657,7 +657,8 @@ export const REDACTED = '__redacted__';
 // approvals (Section 7: "Require approval for sensitive actions")
 // ---------------------------------------------------------------------------
 
-export const APPROVAL_STATUSES = ['pending', 'approved', 'denied', 'expired'] as const;
+/** `cancelled`: the run was stopped while the request was still pending. */
+export const APPROVAL_STATUSES = ['pending', 'approved', 'denied', 'expired', 'cancelled'] as const;
 export const approvalStatusSchema = z.enum(APPROVAL_STATUSES);
 export type ApprovalStatus = z.infer<typeof approvalStatusSchema>;
 

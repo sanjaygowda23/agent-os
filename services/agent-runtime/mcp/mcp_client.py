@@ -230,8 +230,10 @@ async def call_tool(server: McpServerConfig, tool_name: str, arguments: dict) ->
     rendered = render_content(getattr(result, "content", None))
 
     # MCP reports tool-level failure in-band, not as a transport error. The
-    # loop needs it as a failed tool result so the model can recover.
-    if getattr(result, "isError", False):
+    # loop needs it as a failed tool result so the model can recover. The
+    # Python SDK names the field `is_error`; `isError` is the wire name and is
+    # kept as a fallback for result objects that carry it as-is.
+    if getattr(result, "is_error", False) or getattr(result, "isError", False):
         raise McpError(rendered or f"Tool '{tool_name}' reported an error.")
 
     return rendered

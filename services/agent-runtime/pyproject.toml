@@ -25,6 +25,9 @@ dependencies = [
     # Backblaze B2, Cloudflare R2, MinIO, AWS - so the backend is a URL and a
     # pair of keys rather than a code change.
     "boto3>=1.35.0",
+    # Tool arguments are checked against each tool's input_schema before it
+    # runs. Also a dependency of the MCP SDK; listed because we import it.
+    "jsonschema>=4.20.0",
 ]
 
 [project.optional-dependencies]

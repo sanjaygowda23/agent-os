@@ -44,6 +44,7 @@ class ScriptedProvider(LLMProvider):
     ) -> AsyncIterator[LLMStreamItem]:
         # Snapshot what the loop actually sent, for assertions.
         self.calls.append([m.model_copy(deep=True) for m in messages])
+        self.tools_sent = getattr(self, "tools_sent", []) + [[t.name for t in tools]]
 
         if not self._turns:
             raise LLMError("ScriptedProvider ran out of turns.")
@@ -402,6 +403,42 @@ async def test_stops_at_max_iterations():
     assert events[-1].type == "run_failed"
     assert events[-1].data["iterations"] == 3
     assert len(tool.calls) == 3
+
+
+async def test_the_last_iteration_withholds_tools_so_the_model_answers():
+    """A model that keeps calling tools still gets to write an answer."""
+    tool = EchoTool()
+    provider = ScriptedProvider(
+        [
+            CompletionResult(content="", tool_calls=[ToolCall(id="c1", name="echo", arguments={"value": "1"})]),
+            CompletionResult(content="", tool_calls=[ToolCall(id="c2", name="echo", arguments={"value": "2"})]),
+            CompletionResult(content="Partial answer: the data source was down."),
+        ]
+    )
+    request = make_request(
+        agent=AgentConfig(id="a", name="A", model="openai/gpt-4o-mini", max_iterations=3),
+        tools=[tool_definition("echo")],
+    )
+    events = await collect(request, provider, ToolRegistry([tool]))
+
+    assert events[-1].type == "run_completed"
+    assert events[-1].data["output"].startswith("Partial answer")
+    assert provider.tools_sent == [["echo"], ["echo"], []]
+    final_messages = provider.calls[-1]
+    assert final_messages[-1].role == "system"
+    assert "final step" in final_messages[-1].content
+
+
+async def test_a_single_iteration_agent_keeps_its_tools():
+    provider = ScriptedProvider([CompletionResult(content="done")])
+    request = make_request(
+        agent=AgentConfig(id="a", name="A", model="openai/gpt-4o-mini", max_iterations=1),
+        tools=[tool_definition("echo")],
+    )
+    await collect(request, provider, ToolRegistry([EchoTool()]))
+
+    # A one-iteration agent keeps its tools: its only turn is not a "final" one.
+    assert provider.tools_sent == [["echo"]]
 
 
 async def test_cancellation_emits_run_cancelled():

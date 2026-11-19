@@ -7,6 +7,8 @@ to stop.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from schemas import AgentConfig, ToolDefinition
 
 _LOOP_CONTRACT = """\
@@ -33,7 +35,27 @@ disagreement, and answer in your own words - do not paste their output back \
 unchanged."""
 
 
-def build_system_prompt(agent: AgentConfig, tools: list[ToolDefinition]) -> str:
+def format_clock(now: datetime) -> str:
+    """The runtime clock, stated so the model cannot fall back on its training date.
+
+    Without this a model dates its answers to its training cutoff and searches
+    for "latest results, <year it remembers>".
+    """
+    now = now.astimezone(timezone.utc)
+    return (
+        f"Current date and time (runtime clock): {now:%A, %d %B %Y, %H:%M} UTC "
+        f"({now:%Y-%m-%d}). Use this as today's date. What you know from training "
+        "may be out of date: when a question depends on recent facts, get them "
+        "from a tool and say how old they are."
+    )
+
+
+def build_system_prompt(
+    agent: AgentConfig,
+    tools: list[ToolDefinition],
+    *,
+    now: datetime | None = None,
+) -> str:
     """Compose the system message for a run.
 
     The agent's own prompt leads, so the operator's instructions take
@@ -43,6 +65,8 @@ def build_system_prompt(agent: AgentConfig, tools: list[ToolDefinition]) -> str:
 
     if agent.system_prompt.strip():
         sections.append(agent.system_prompt.strip())
+
+    sections.append(format_clock(now or datetime.now(timezone.utc)))
 
     if tools:
         sections.append(_LOOP_CONTRACT)

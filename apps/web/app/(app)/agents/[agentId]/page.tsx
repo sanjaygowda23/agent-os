@@ -30,7 +30,7 @@ import {
   useRuns,
   useUpdateAgent,
 } from '@/lib/agents';
-import { cn } from '@/lib/utils';
+import { cn, formatCost } from '@/lib/utils';
 
 const TABS = ['Chat', 'Runs', 'Tools', 'Memory', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -188,7 +188,7 @@ function RunsTab({ agentId }: { agentId: string }) {
           </div>
           <p className="tabular mt-1.5 text-xs text-muted-foreground">
             {run.iterations} step{run.iterations === 1 ? '' : 's'} ·{' '}
-            {run.totalTokens.toLocaleString()} tokens · ${Number(run.estimatedCostUsd).toFixed(6)}
+            {run.totalTokens.toLocaleString()} tokens · {formatCost(run.estimatedCostUsd)}
           </p>
           {run.error ? <p className="mt-1.5 text-xs text-destructive">{run.error}</p> : null}
         </Link>

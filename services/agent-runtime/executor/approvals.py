@@ -26,6 +26,7 @@ from typing import Any
 import httpx
 
 from config import Settings, get_settings
+from executor.runs import RunHandle
 
 logger = logging.getLogger(__name__)
 
@@ -110,16 +111,23 @@ class ApprovalGate:
         )
         return payload["approvalId"]
 
-    async def wait(self, approval_id: str) -> ApprovalDecision:
+    async def wait(self, approval_id: str, handle: RunHandle | None = None) -> ApprovalDecision:
         """Poll until the approval is decided, or the deadline passes.
 
         Polling rather than a push: the control plane cannot call back into a
         runtime it does not address, and a decision arriving a second or two
         late costs nothing next to the human who made it.
+
+        With a `handle`, a cancel ends the wait at once by raising
+        RunCancelled. Without it, a run paused here could not be stopped for
+        up to `approval_timeout_s`.
         """
         deadline = asyncio.get_running_loop().time() + self._settings.approval_timeout_s
 
         while True:
+            if handle is not None:
+                handle.raise_if_cancelled()
+
             payload = await self._request("GET", f"/internal/approvals/{approval_id}")
             status = payload.get("status", "pending")
 
@@ -141,4 +149,7 @@ class ApprovalGate:
 
                 return ApprovalDecision(approved=False, status="expired")
 
-            await asyncio.sleep(self._settings.approval_poll_interval_s)
+            if handle is not None:
+                await handle.sleep_unless_cancelled(self._settings.approval_poll_interval_s)
+            else:
+                await asyncio.sleep(self._settings.approval_poll_interval_s)

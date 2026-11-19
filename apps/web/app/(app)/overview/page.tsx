@@ -25,6 +25,7 @@ import { EmptyState, ListSkeleton } from '@/components/ui/states';
 import { useAgents, useRuns } from '@/lib/agents';
 import { useKnowledgeStats } from '@/lib/knowledge';
 import { usePendingApprovals } from '@/lib/operations';
+import { formatCost } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 const ACTIVE = new Set(['running', 'queued', 'awaiting_approval']);
@@ -102,7 +103,7 @@ export default function OverviewPage() {
           value={stats.failed}
           hint={stats.failed === 0 ? 'all clear' : 'needs a look'}
         />
-        <Stat label="Cost, 7 days" value={`$${stats.cost.toFixed(6)}`} hint="estimated" />
+        <Stat label="Cost, 7 days" value={formatCost(stats.cost)} hint="estimated" />
       </div>
 
       {/* Only renders when something is actually waiting, so the page stays
@@ -127,8 +128,9 @@ export default function OverviewPage() {
         // minmax(0,…) rather than a plain fr: an fr track keeps
         // min-width:auto, so one long unbroken run input sets the column's
         // minimum and the whole page scrolls sideways instead of the row
-        // truncating.
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        // truncating. grid-cols-1 gives the single phone column the same
+        // minmax(0,…) track; without it that column is `auto` and overflows.
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle>Recent runs</CardTitle>
